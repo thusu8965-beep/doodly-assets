@@ -1,0 +1,40 @@
+/* v1.7.0 – dedicated lobby; game workspace stays mounted for state sync */
+#game .waiting-room[hidden],#game .game-grid[hidden],#game .room-heading[hidden]{display:none!important}
+#game .waiting-room{width:min(1240px,100%);margin:0 auto;flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:10px clamp(4px,2vw,18px) 14px;overflow:auto;overscroll-behavior:contain}
+.waiting-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+.waiting-head h1{font-size:clamp(24px,4vw,40px);line-height:1;margin:5px 0;font-weight:900;letter-spacing:-.035em;color:var(--ink)}
+.waiting-head p{margin:7px 0 0;color:var(--muted);font-size:14px}
+.waiting-count{background:var(--cartoon-panel,var(--surface));color:var(--deep);border:2px solid var(--cartoon-edge,var(--line));box-shadow:0 3px 0 var(--cartoon-depth);border-radius:18px;padding:12px 17px;font-size:24px;font-weight:900;flex:none}
+.waiting-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(185px,.9fr);grid-template-rows:auto minmax(140px,1fr);gap:12px}
+#game .waiting-main,#game .waiting-details{min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:visible;margin:0}
+.waiting-main{grid-row:1 / 3}
+.waiting-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.waiting-section-heading h2,.waiting-details h2{font-size:17px;font-weight:850;margin:0;color:var(--ink)}
+.waiting-section-heading .muted{font-size:12px}
+.waiting-players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-content:start;flex:1}
+.waiting-player{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;gap:6px;min-height:122px;padding:12px 5px 9px;border:1px solid var(--line);background:var(--surface-alt);border-radius:14px}
+.waiting-player.self{border:2px solid var(--purple);background:var(--cartoon-panel,var(--surface-alt))}
+.waiting-avatar,.waiting-empty-avatar{width:clamp(42px,5.4vw,74px);height:clamp(42px,5.4vw,74px);border-radius:16px;object-fit:cover}
+.waiting-empty-avatar{display:grid;place-items:center;border:2px dashed var(--line);font-size:28px;color:var(--muted)}
+.waiting-player.empty{background:transparent;border-style:dashed}
+.waiting-player-name{font-size:13px;font-weight:850;overflow-wrap:anywhere;max-width:100%}
+.waiting-role{font-size:11px;color:var(--deep);font-weight:700}
+.waiting-you{font-size:10px;color:var(--muted)}
+.waiting-kick{position:absolute;right:5px;top:3px;min-width:25px;min-height:25px;background:transparent;border:0;color:var(--muted);font-size:19px;line-height:1}
+.waiting-start{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+.waiting-start p{font-size:13px;margin:0;text-align:center}
+#waitingStartBtn{width:min(380px,100%);font-size:17px;min-height:49px}
+.waiting-details p{margin:0;font-size:13px}
+.waiting-code{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;border-radius:12px;background:var(--cartoon-panel,var(--surface-alt));padding:10px}
+.waiting-code>span{width:100%;font-size:10px;font-weight:800;letter-spacing:.1em}
+.waiting-code strong{font-size:clamp(17px,2vw,24px);font-family:ui-monospace,monospace;letter-spacing:.06em;color:var(--deep);overflow-wrap:anywhere}
+.waiting-code .btn{margin-left:auto;min-height:28px;padding:4px 6px;font-size:11px}
+.waiting-settings{margin:0;display:grid;gap:7px}
+.waiting-settings>div{display:flex;justify-content:space-between;gap:8px;font-size:13px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.waiting-settings dt{color:var(--muted)}.waiting-settings dd{margin:0;font-weight:800;color:var(--ink);text-align:right}
+.waiting-chat-mount{min-height:140px;min-width:0;display:flex;overflow:hidden}
+#game .waiting-chat-mount>.chat-panel{width:100%;height:100%;min-height:0;margin:0;display:flex;flex-direction:column;overflow:hidden}
+#game .waiting-chat-mount .panel-heading{display:flex;flex:none}#game .waiting-chat-mount .feed-filters{display:none}
+#game .waiting-chat-mount .messages{min-height:0;flex:1;overflow:auto}
+@media(max-width:850px){.waiting-players{grid-template-columns:repeat(3,minmax(0,1fr))}.waiting-player{min-height:100px}.waiting-grid{grid-template-columns:minmax(0,1.3fr) minmax(170px,1fr)}}
+@media(max-width:600px){#game .waiting-room{gap:8px;padding:6px 3px 12px}.waiting-grid{grid-template-columns:1fr;grid-template-rows:auto auto minmax(200px,1fr);flex:none}.waiting-main{grid-row:auto}.waiting-players{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.waiting-player{min-height:92px;padding:8px 3px}.waiting-avatar,.waiting-empty-avatar{width:42px;height:42px;border-radius:12px}.waiting-player-name{font-size:11px}.waiting-role{font-size:10px}#game .waiting-main,#game .waiting-details{padding:11px;gap:8px}.waiting-count{font-size:18px;padding:8px 11px}.waiting-head p{font-size:12px}}

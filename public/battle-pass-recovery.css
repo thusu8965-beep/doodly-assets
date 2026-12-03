@@ -1,0 +1,22 @@
+
+/* 3.2.11 recovery: prevent hidden/overflowed Battle Pass content */
+#battlePassPage:not([hidden]){display:flex!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-height:100dvh!important;overflow:hidden!important;box-sizing:border-box!important}
+#battlePassPage[hidden]{display:none!important}
+#bpBody{display:flex!important;flex:1 1 0!important;height:0!important;min-height:0!important;overflow:hidden!important}
+#bpBody>.season-board{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto 29px minmax(0,1fr) 12px!important;flex:1 1 0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;align-items:stretch!important}
+#bpBody>.season-board>.bp-banner{grid-row:1!important;min-width:0!important}
+#bpBody>.season-board>.season-tabs{grid-row:2!important}
+#bpBody>.season-board>.season-list{grid-row:3!important;min-width:0!important;min-height:0!important;height:100%!important;max-height:100%!important;overflow:hidden!important}
+#bpBody>.season-board>.season-list.bp-vault{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:32px 26px 20px minmax(0,1fr)!important;grid-auto-rows:0!important;min-height:0!important;height:100%!important;max-height:100%!important;overflow:hidden!important}
+#bpBody>.season-board>.season-list.bp-vault>.pass-premium-header{grid-row:1!important;min-width:0!important}
+#bpBody>.season-board>.season-list.bp-vault>.bp-vault-heading{grid-row:2!important;min-width:0!important}
+#bpBody>.season-board>.season-list.bp-vault>.bp-chapters{grid-row:3!important;min-width:0!important}
+#bpBody>.season-board>.season-list.bp-vault>.pass-grid{grid-row:4!important;min-width:0!important;min-height:0!important;height:100%!important;overflow-x:auto!important;overflow-y:hidden!important}
+#bpBody>.season-board>.season-list.bp-vault>.pass-final{display:none!important}
+#bpBody>.season-board>.season-status{grid-row:4!important;align-self:end!important;position:relative!important;z-index:2!important;pointer-events:none!important}
+#bpBody>.season-board>.bp-load-error{grid-row:3!important;align-self:center!important;justify-self:center!important;width:min(420px,90%)!important;padding:22px!important;border:1px solid #a66c85!important;border-radius:14px!important;background:#2b203b!important;color:#f8eaff!important;text-align:center!important}
+#bpBody .bp-load-error p{font-size:12px;color:#ddcbe9;overflow-wrap:anywhere}
+#bpBody>.season-board:has(.bp-week-panel){grid-template-rows:auto 29px minmax(0,1fr) 12px!important}
+#bpBody .bp-week-panel{grid-row:1!important;grid-column:1!important;min-height:0!important;height:100%!important;max-height:100%!important;overflow:hidden!important}
+#bpBody .bp-week-quests{min-height:0!important;overflow:hidden!important}
+@media(max-width:820px){#bpBody>.season-board{grid-template-rows:76px 26px minmax(0,1fr) 11px!important;gap:3px!important}#bpBody>.season-board>.season-list.bp-vault{grid-template-rows:30px 24px 18px minmax(0,1fr)!important}}

@@ -1,0 +1,18 @@
+/* Separate system and player channels; both remain inside the existing room column. */
+#game .chat-panel.split-chat{display:grid!important;grid-template-rows:minmax(0, .88fr) minmax(0,1.12fr);gap:6px;padding:6px;overflow:hidden;box-sizing:border-box;min-width:0}
+#game .waiting-chat-mount>.chat-panel.split-chat{display:grid!important;grid-template-rows:minmax(0,.85fr) minmax(0,1.15fr);padding:6px;gap:6px}
+#game .split-chat>section{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:var(--surface-alt);border:1px solid var(--cartoon-edge,var(--line));border-radius:11px}
+#game .split-feed-heading{flex:none;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:6px 8px;border-bottom:1px solid var(--line);min-height:26px;background:var(--surface)}
+#game .split-feed-heading h2{font-size:12px;line-height:1.2;margin:0;white-space:nowrap}
+#game .split-feed-tag{font-size:9px;letter-spacing:.06em;color:var(--soft-lilac,var(--muted));font-weight:800}
+#game .split-chat .messages{flex:1 1 0;min-height:0;max-height:none;height:auto;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px;gap:5px}
+#game .split-chat .feed-filters{display:flex;padding:2px 5px;flex:none}
+#game .split-chat .feed-filters button{min-height:24px;font-size:10px}
+#game .split-chat .chat-compose{flex:none;min-width:0}
+#game .split-chat .chat-compose .chat-label{display:none}
+#game .split-chat .chat-compose .guess-form{padding:5px}
+#game .system-messages .feed-item{padding:6px 7px;margin:0}
+#game .system-messages .message-kind{font-size:9px}
+#game .system-messages .message-body{font-size:11px;line-height:1.4}
+#game .split-chat .player-feed-section .chat-cat-sticker{width:80px;height:auto}
+@media(max-width:820px){#game .chat-panel.split-chat{grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:4px}#game .split-feed-heading{padding:4px 6px;min-height:22px}#game .split-chat .feed-filters button{min-height:20px}#game .split-chat .messages{padding:4px}}
