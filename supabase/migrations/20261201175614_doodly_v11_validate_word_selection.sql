@@ -1,0 +1,185 @@
+-- Doodly v1.1: typed chat/answers, room events, score breakdown.
+create or replace function doodly.emit(s jsonb, event jsonb) returns jsonb language sql volatile set search_path='' as $$
+ select s||jsonb_build_object('message_seq',coalesce((s->>'message_seq')::bigint,0)+1,'messages',
+ (select coalesce(jsonb_agg(x order by n),'[]'::jsonb) from (select x,n from jsonb_array_elements(coalesce(s->'messages','[]'::jsonb)||jsonb_build_array(event||jsonb_build_object('id',coalesce((s->>'message_seq')::bigint,0)+1,'at',extract(epoch from clock_timestamp()),'turn',s->'turn'))) with ordinality as t(x,n) order by n desc limit 80) q))
+$$;
+
+create or replace function doodly.begin_drawing(s jsonb, word text, nowsec numeric) returns jsonb language sql volatile set search_path='' as $$
+ select s||jsonb_build_object('phase','drawing','word',word,'choices','[]'::jsonb,'deadline',nowsec+(s->>'duration')::int,'eligible_count',greatest(1,jsonb_array_length(s->'players')-1),'drawing_awarded',0)
+$$;
+
+create or replace function doodly.next_turn(s jsonb) returns jsonb language plpgsql volatile set search_path='' as $$
+declare n int:=jsonb_array_length(s->'order'); t int:=(s->>'turn')::int+1; d text;
+begin
+ if n<2 then return s||jsonb_build_object('phase','lobby','word',null,'choices','[]'::jsonb); end if;
+ if t>=n*(s->>'rounds')::int then return s||jsonb_build_object('phase','finished','word',null,'choices','[]'::jsonb,'deadline',null); end if;
+ while t<n*(s->>'rounds')::int and not exists(select 1 from jsonb_array_elements(s->'players') x where x->>'id'=s->'order'->>(t%n)) loop t:=t+1; end loop;
+ if t>=n*(s->>'rounds')::int then return s||jsonb_build_object('phase','finished','word',null,'choices','[]'::jsonb,'deadline',null); end if;
+ d:=s->'order'->>(t%n);
+ return s||jsonb_build_object('turn',t,'round',t/n+1,'drawer',d,'phase','choosing','word',null,'guessed','[]'::jsonb,'epoch',0,'drawing_awarded',0,'choices',doodly.choices(s->>'language',s->'custom'),'deadline',extract(epoch from clock_timestamp())+15);
+end $$;
+
+create or replace function doodly.handle(a text, token text, code text default '', payload jsonb default '{}'::jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
+declare h text; s jsonb; ps jsonb; p jsonb; me jsonb; pid text; idx int; i int; ct int; v jsonb; e jsonb; msg text; sec numeric; nowsec numeric:=extract(epoch from clock_timestamp()); c text:=upper(trim(code)); pts int; correct boolean:=false; cursor_id bigint; event_list jsonb; choices jsonb; original_phase text; original_turn int; original_drawer text; old_host text; target text; feedback jsonb; breakdown jsonb; base_pts int; speed_pts int; first_pts int; drawer_pts int; got int; eligible int; mode text; joined boolean:=false;
+begin
+ if token is null or token !~ '^[a-f0-9]{64}$' then raise exception 'Phiên không hợp lệ'; end if;
+ if payload is null or jsonb_typeof(payload)<>'object' or octet_length(payload::text)>65000 then raise exception 'Dữ liệu không hợp lệ'; end if;
+ h:=encode(extensions.digest(token,'sha256'),'hex');
+ if a='create' then
+  -- A finite free-tier safety ceiling and per-session room creation limit.
+  if (select count(*) from doodly.rooms)>100 then raise exception 'Máy chủ đang đầy, thử lại sau'; end if;
+  insert into doodly.sessions(hash) values(h) on conflict do nothing;
+  update doodly.sessions set creates=creates+1 where hash=h and creates<10;
+  if not found then raise exception 'Đã đạt giới hạn tạo phòng của phiên'; end if;
+  loop c:=upper(encode(extensions.gen_random_bytes(4),'hex')); exit when not exists(select 1 from doodly.rooms r where r.code=c); end loop;
+  if payload->>'language' not in ('vi','en') then payload:=payload||'{"language":"vi"}'; end if;
+  choices:=coalesce(payload->'custom','[]'::jsonb);
+  if jsonb_typeof(choices)<>'array' or jsonb_array_length(choices)>100 then raise exception 'Tối đa 100 từ riêng'; end if;
+  if exists(select 1 from jsonb_array_elements(choices) x where jsonb_typeof(x)<>'string' or length(trim(x#>>'{}')) not between 2 and 40) then raise exception 'Mỗi từ dài 2–40 ký tự'; end if;
+  s:=jsonb_build_object('phase','lobby','host',null,'players','[]'::jsonb,'turn',-1,'round',0,'rounds',greatest(1,least(5,coalesce((payload->>'rounds')::int,3))),'duration',greatest(30,least(120,coalesce((payload->>'duration')::int,60))),'language',coalesce(payload->>'language','vi'),'scoring',case when payload->>'scoring'='relaxed' then 'relaxed' else 'speed' end,'custom',choices,'messages','[]'::jsonb,'order','[]'::jsonb,'guessed','[]'::jsonb,'epoch',0,'word',null,'drawer',null,'choices','[]'::jsonb);
+  insert into doodly.rooms(code,state) values(c,s);
+ end if;
+ select r.state into s from doodly.rooms r where r.code=c and r.updated_at>now()-interval '4 hours' for update;
+ if not found then raise exception 'Không tìm thấy phòng hoặc phòng đã hết hạn'; end if;
+ ps:=s->'players';
+ select value into me from jsonb_array_elements(ps) where value->>'hash'=h;
+ if a in ('create','join') and me is null then
+  if s->'banned' ? h then raise exception 'Bạn đã bị mời ra khỏi phòng'; end if;
+  if jsonb_array_length(ps)>=8 then raise exception 'Phòng đã đủ 8 người'; end if;
+  msg:=trim(coalesce(payload->>'name',''));
+  if length(msg) not between 1 and 24 then raise exception 'Tên cần từ 1 đến 24 ký tự'; end if;
+  pid:=gen_random_uuid()::text;
+  me:=jsonb_build_object('id',pid,'hash',h,'name',msg,'score',0,'seen',nowsec,'last_chat',0,'last_guess',0,'last_draw',0,'avatar',greatest(0,least(7,coalesce((payload->>'avatar')::int,0))));
+  ps:=ps||jsonb_build_array(me);joined:=true;
+  if s->>'host' is null then s:=s||jsonb_build_object('host',pid); end if;
+ end if;
+ if me is null then raise exception 'Bạn chưa tham gia phòng này'; end if;
+ pid:=me->>'id'; original_phase:=s->>'phase'; original_turn:=(s->>'turn')::int; original_drawer:=s->>'drawer'; old_host:=s->>'host';
+ if joined then s:=doodly.emit(s,jsonb_build_object('kind','join','player_id',pid,'name',me->>'name','text',(me->>'name')||' đã vào phòng.')); end if;
+ -- Remove stale players, elect an active host, retain reconnects for 90 seconds.
+ ps:=(select coalesce(jsonb_agg(case when x->>'id'=pid then x||jsonb_build_object('seen',nowsec) else x end),'[]'::jsonb) from jsonb_array_elements(ps) x where x->>'id'=pid or (x->>'seen')::numeric>nowsec-90);
+ s:=s||jsonb_build_object('players',ps);
+ if not exists(select 1 from jsonb_array_elements(ps) x where x->>'id'=s->>'host') then s:=s||jsonb_build_object('host',ps->0->>'id'); end if;
+ if s->>'phase' in ('choosing','drawing','reveal') then
+  if jsonb_array_length(ps)<2 then s:=s||'{"phase":"lobby","word":null,"choices":[],"drawer":null}';
+  elsif s->>'phase'<>'reveal' and not exists(select 1 from jsonb_array_elements(ps) x where x->>'id'=s->>'drawer') then s:=s||jsonb_build_object('phase','reveal','deadline',nowsec+3);
+  elsif nowsec>=(s->>'deadline')::numeric then
+   if s->>'phase'='choosing' then s:=doodly.begin_drawing(s,s->'choices'->>0,nowsec);
+   elsif s->>'phase'='drawing' then s:=s||jsonb_build_object('phase','reveal','deadline',nowsec+5);
+   else s:=doodly.next_turn(s); end if;
+  end if;
+ end if;
+ if a='start' then
+  if pid<>s->>'host' then raise exception 'Chỉ chủ phòng được bắt đầu'; end if;
+  if s->>'phase' not in ('lobby','finished') then raise exception 'Ván đang diễn ra'; end if;
+  if jsonb_array_length(ps)<2 then raise exception 'Cần ít nhất 2 người chơi'; end if;
+  ps:=(select jsonb_agg(x||'{"score":0}') from jsonb_array_elements(ps) x);
+  s:=s||jsonb_build_object('players',ps,'order',(select jsonb_agg(x->>'id') from jsonb_array_elements(ps) x),'turn',-1,'messages','[]'::jsonb);
+  s:=doodly.next_turn(s);
+ elsif a='choose' then
+  if pid<>s->>'drawer' or s->>'phase'<>'choosing' then raise exception 'Không phải lượt chọn từ của bạn'; end if;
+  msg:=payload->>'word'; if msg is null or not (s->'choices' ? msg) then raise exception 'Từ không hợp lệ'; end if;
+  s:=doodly.begin_drawing(s,msg,nowsec);
+ elsif a='draw' then
+  if pid<>s->>'drawer' or s->>'phase'<>'drawing' then raise exception 'Bạn không có quyền vẽ lúc này'; end if;
+  if nowsec-(me->>'last_draw')::numeric<0.08 then raise exception 'Vẽ quá nhanh'; end if;
+  v:=payload->'segments';
+  if jsonb_typeof(v)<>'array' or jsonb_array_length(v) not between 1 and 100 then raise exception 'Nét vẽ không hợp lệ'; end if;
+  if (payload->>'turn')::int is distinct from (s->>'turn')::int or (payload->>'epoch')::int is distinct from (s->>'epoch')::int then raise exception 'Nét vẽ của lượt cũ'; end if;
+  for e in select value from jsonb_array_elements(v) loop
+   if jsonb_typeof(e)<>'object' or not coalesce((e->>'c') ~ '^#[0-9a-fA-F]{6}$',false) or not coalesce((e->>'w')::numeric between 1 and 40,false) then raise exception 'Bút không hợp lệ'; end if;
+   foreach msg in array array['x','y','a','b'] loop
+    if not coalesce((e->>msg)::numeric between 0 and 1,false) then raise exception 'Tọa độ không hợp lệ'; end if;
+   end loop;
+  end loop;
+  if (select coalesce(sum(jsonb_array_length(ev.data->'segments')),0) from doodly.events ev where ev.code=c and ev.turn=(s->>'turn')::int)+jsonb_array_length(v)>6000 then raise exception 'Đã đạt giới hạn nét vẽ của lượt'; end if;
+  insert into doodly.events(code,turn,data) values(c,(s->>'turn')::int,jsonb_build_object('epoch',(s->>'epoch')::int,'segments',v));
+  me:=me||jsonb_build_object('last_draw',nowsec);
+ elsif a='clear' then
+  if pid<>s->>'drawer' or s->>'phase'<>'drawing' then raise exception 'Không có quyền xóa'; end if;
+  s:=s||jsonb_build_object('epoch',(s->>'epoch')::int+1);
+ elsif a in ('guess','chat') then
+  msg:=trim(coalesce(payload->>'text',''));
+  if length(msg) not between 1 and 160 then raise exception 'Nội dung cần từ 1–160 ký tự'; end if;
+  if a='chat' then
+   if nowsec-coalesce((me->>'last_chat')::numeric,0)<0.7 then raise exception 'Chờ một chút trước khi gửi trò chuyện tiếp'; end if;
+   me:=me||jsonb_build_object('last_chat',nowsec);
+   if s->>'phase'='drawing' and position(doodly.norm(s->>'word') in doodly.norm(msg))>0 then
+    feedback:=jsonb_build_object('kind','info','title','Giữ bí mật đáp án nhé!','text','Tin nhắn chưa được gửi vì có thể tiết lộ từ đang vẽ. Dùng ô Gửi đáp án nếu bạn muốn đoán.');
+   else
+    s:=doodly.emit(s,jsonb_build_object('kind','chat','player_id',pid,'name',me->>'name','text',msg));
+    feedback:=jsonb_build_object('kind','sent','title','Đã gửi trò chuyện','text','Trò chuyện không tính điểm.');
+   end if;
+  else
+   if nowsec-coalesce((me->>'last_guess')::numeric,0)<0.7 then raise exception 'Chờ một chút trước khi gửi đáp án tiếp'; end if;
+   me:=me||jsonb_build_object('last_guess',nowsec);
+   if s->>'phase'<>'drawing' or pid=s->>'drawer' or s->'guessed' ? pid then
+    feedback:=jsonb_build_object('kind','info','title','Chưa thể gửi đáp án','text',case when s->'guessed' ? pid then 'Bạn đã đoán đúng lượt này. Có thể trò chuyện với hội bạn!' when pid=s->>'drawer' then 'Bạn đang vẽ. Hãy dùng hình ảnh để gợi ý cho hội bạn.' else 'Chờ người vẽ chọn từ và bắt đầu lượt nhé.' end);
+   elsif payload ? 'turn' and (payload->>'turn')::int is distinct from (s->>'turn')::int then
+    feedback:=jsonb_build_object('kind','info','title','Lượt chơi đã đổi','text','Đáp án này chưa được tính. Hãy nhìn bức vẽ của lượt mới.');
+   elsif doodly.norm(msg)=doodly.norm(s->>'word') then
+    correct:=true;mode:=coalesce(s->>'scoring','speed');got:=jsonb_array_length(s->'guessed');eligible:=greatest(1,coalesce((s->>'eligible_count')::int,jsonb_array_length(ps)-1));
+    base_pts:=case when mode='relaxed' then 300 else 100 end;
+    speed_pts:=case when mode='relaxed' then 0 else greatest(0,least(400,round(400*((s->>'deadline')::numeric-nowsec)/(s->>'duration')::int)::int)) end;
+    first_pts:=case when mode<>'relaxed' and got=0 then 50 else 0 end;
+    pts:=base_pts+speed_pts+first_pts;
+    drawer_pts:=greatest(0,least(300-coalesce((s->>'drawing_awarded')::int,0),floor(300.0*(got+1)/eligible)::int-floor(300.0*got/eligible)::int));
+    breakdown:=jsonb_build_object('base',base_pts,'speed',speed_pts,'first',first_pts,'total',pts,'drawer',drawer_pts);
+    ps:=(select jsonb_agg(case when x->>'id'=pid then x||jsonb_build_object('score',(x->>'score')::int+pts) when x->>'id'=s->>'drawer' then x||jsonb_build_object('score',(x->>'score')::int+drawer_pts) else x end) from jsonb_array_elements(ps) x);
+    s:=s||jsonb_build_object('guessed',s->'guessed'||to_jsonb(pid),'drawing_awarded',coalesce((s->>'drawing_awarded')::int,0)+drawer_pts);
+    s:=doodly.emit(s,jsonb_build_object('kind','correct','player_id',pid,'name',me->>'name','text',(me->>'name')||' đã đoán đúng!','correct',true,'points',pts,'drawer_points',drawer_pts,'breakdown',breakdown));
+    feedback:=jsonb_build_object('kind','correct','title','Đúng rồi! +'||pts||' điểm','text','Đáp án của bạn đã được tính điểm.','points',pts,'breakdown',breakdown);
+    if jsonb_array_length(s->'guessed')>=jsonb_array_length(ps)-1 then s:=s||jsonb_build_object('phase','reveal','deadline',nowsec+5); end if;
+   else
+    s:=doodly.emit(s,jsonb_build_object('kind','guess','player_id',pid,'name',me->>'name','text',msg,'correct',false));
+    feedback:=jsonb_build_object('kind','wrong','title','Chưa đúng rồi!','text','Không trừ điểm. Nhìn thêm một chút và thử lại nhé.','points',0);
+   end if;
+  end if;
+  if feedback is not null then feedback:=feedback||jsonb_build_object('id',gen_random_uuid()::text,'channel',case when a='chat' then 'chat' else 'answer' end); end if;
+ elsif a='kick' then
+  target:=payload->>'id';
+  if pid<>s->>'host' or target=pid then raise exception 'Không có quyền mời người này ra'; end if;
+  select x->>'hash' into msg from jsonb_array_elements(ps) x where x->>'id'=target;
+  if msg is null then raise exception 'Người chơi này đã rời phòng'; end if;
+  select x->>'name' into target from jsonb_array_elements(ps) x where x->>'id'=payload->>'id';
+  s:=doodly.emit(s,jsonb_build_object('kind','leave','text',target||' đã được chủ phòng mời ra.'));target:=payload->>'id';
+  s:=s||jsonb_build_object('banned',coalesce(s->'banned','[]'::jsonb)||to_jsonb(msg));
+  ps:=(select coalesce(jsonb_agg(x),'[]'::jsonb) from jsonb_array_elements(ps) x where x->>'id'<>target);
+ elsif a='leave' then
+  s:=doodly.emit(s,jsonb_build_object('kind','leave','player_id',pid,'name',me->>'name','text',(me->>'name')||' đã rời phòng.'));
+  ps:=(select coalesce(jsonb_agg(x),'[]'::jsonb) from jsonb_array_elements(ps) x where x->>'id'<>pid);
+ elsif a not in ('poll','create','join') then raise exception 'Thao tác không hợp lệ';
+ end if;
+ ps:=(select coalesce(jsonb_agg(case when x->>'id'=pid then x||jsonb_build_object('last_chat',me->'last_chat','last_guess',coalesce(me->'last_guess','0'::jsonb),'last_draw',me->'last_draw') else x end),'[]'::jsonb) from jsonb_array_elements(ps) x);
+ s:=s||jsonb_build_object('players',ps);
+ if not exists(select 1 from jsonb_array_elements(ps) x where x->>'id'=s->>'host') then s:=s||jsonb_build_object('host',ps->0->>'id'); end if;
+ if s->>'host' is distinct from old_host and old_host is not null and s->>'host' is not null then
+  select x->>'name' into msg from jsonb_array_elements(ps) x where x->>'id'=s->>'host';
+  s:=doodly.emit(s,jsonb_build_object('kind','system','text',msg||' là chủ phòng mới.'));
+ end if;
+ if s->>'phase' is distinct from original_phase or (s->>'turn')::int is distinct from original_turn or s->>'drawer' is distinct from original_drawer then
+  select x->>'name' into msg from jsonb_array_elements(ps) x where x->>'id'=s->>'drawer';
+  if s->>'phase'='choosing' then s:=doodly.emit(s,jsonb_build_object('kind','turn','player_id',s->>'drawer','text','Tới lượt '||coalesce(msg,'họa sĩ')||' chọn từ và vẽ.'));
+  elsif s->>'phase'='drawing' then s:=doodly.emit(s,jsonb_build_object('kind','drawing','player_id',s->>'drawer','text',coalesce(msg,'Họa sĩ')||' đang vẽ. Hội bạn gửi đáp án nhé!'));
+  elsif s->>'phase'='reveal' then s:=doodly.emit(s,jsonb_build_object('kind','reveal','text','Hết lượt! Đáp án: '||coalesce(s->>'word','không có từ được chọn')||'. Chuẩn bị đổi người vẽ.'));
+  elsif s->>'phase'='finished' then s:=doodly.emit(s,jsonb_build_object('kind','finished','text','Ván chơi kết thúc! Xem bảng tổng kết và chơi ván nữa nhé.'));
+  elsif s->>'phase'='lobby' then s:=doodly.emit(s,jsonb_build_object('kind','system','text','Ván tạm dừng. Cần ít nhất 2 người để bắt đầu lại.'));
+  end if;
+ end if;
+ update doodly.rooms r set state=s,updated_at=now() where r.code=c;
+ if random()<0.005 then delete from doodly.rooms r where r.updated_at<now()-interval '4 hours'; delete from doodly.sessions where created_at<now()-interval '1 day'; end if;
+ delete from doodly.events ev where ev.code=c and ev.turn<>(s->>'turn')::int;
+ cursor_id:=greatest(0,coalesce((payload->>'cursor')::bigint,0));
+ select coalesce(jsonb_agg(jsonb_build_object('id',ev.id,'data',ev.data) order by ev.id),'[]'::jsonb) into event_list from doodly.events ev where ev.code=c and ev.turn=(s->>'turn')::int and (ev.data->>'epoch')::int=(s->>'epoch')::int and ev.id>cursor_id;
+ ps:=(select coalesce(jsonb_agg(x-'hash'-'last_chat'-'last_guess'-'last_draw'-'seen'),'[]'::jsonb) from jsonb_array_elements(ps) x);
+ v:=jsonb_build_object('code',c,'me',pid,'players',ps,'host',s->>'host','phase',s->>'phase','turn',s->'turn','round',s->'round','rounds',s->'rounds','duration',s->'duration','scoring',coalesce(s->>'scoring','speed'),'drawing_awarded',coalesce((s->>'drawing_awarded')::int,0),'language',s->'language','drawer',s->>'drawer','deadline',s->'deadline','server_time',nowsec,'epoch',s->'epoch','guessed',s->'guessed','messages',(select coalesce(jsonb_agg(x order by (x->>'at')::numeric),'[]'::jsonb) from jsonb_array_elements(s->'messages') x),'events',event_list);
+ if s->>'phase'='reveal' or (pid=s->>'drawer' and s->>'phase'='drawing') then v:=v||jsonb_build_object('word',s->>'word'); end if;
+ if s->>'phase'='choosing' and pid=s->>'drawer' then v:=v||jsonb_build_object('choices',s->'choices'); end if;
+ if s->>'phase'='drawing' then
+  msg:=s->>'word'; sec:=1-((s->>'deadline')::numeric-nowsec)/(s->>'duration')::int;
+  v:=v||jsonb_build_object('hint',(select string_agg(case when ch=' ' then '  ' when sec>0.5 and n=1 then ch else '_' end,' ') from regexp_split_to_table(msg,'') with ordinality as t(ch,n)));
+ end if;
+ if feedback is not null then v:=v||jsonb_build_object('feedback',feedback); end if;
+ return v||jsonb_build_object('version','1.1.0');
+end $$;
+revoke all on function doodly.emit(jsonb,jsonb),doodly.begin_drawing(jsonb,text,numeric) from public,anon,authenticated;
