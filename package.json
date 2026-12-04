@@ -1,12 +1,13 @@
 {
   "name": "doodly",
-  "version": "1.5.2",
+  "version": "3.4.1",
   "private": true,
   "description": "Doodly multiplayer drawing and guessing game",
   "scripts": {
     "dev": "python3 -m http.server 3000 --directory public",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check public/app.js && node --check public/room-ui.js && node --check public/config.js && node --check public/drawing.js && node --check public/theme.js && node --check public/word-library.js && node --check public/shop.js && node --check public/profile.js",
-    "test:drawing": "python3 tests/drawing-browser.py"
+    "check": "node --check public/app.js && node --check public/room-ui.js && node --check public/config.js && node --check public/drawing.js && node --check public/theme.js && node --check public/word-library.js && node --check public/shop.js && node --check public/profile.js && node --check public/item-rework.js && node --check public/party.js && node --check public/rpg-lobby.js",
+    "test:drawing": "python3 tests/drawing-browser.py",
+    "test:items": "python3 tests/item-rework-browser.py"
   }
 }

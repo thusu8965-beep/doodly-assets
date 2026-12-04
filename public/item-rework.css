@@ -1,0 +1,47 @@
+/* Loaded after existing styles. The four shop PNG frames and legacy frames are not modified. */
+:root{--rw-rare:#73d9ff;--rw-epic:#cfa8ff;--rw-legendary:#ffd380;--rw-mythic:#ff9fc6}
+#shopPage .economy-card[data-rarity=rare],#bpBody .cp-card[data-rarity=rare]{--rw-tier:var(--rw-rare)}
+#shopPage .economy-card[data-rarity=epic],#bpBody .cp-card[data-rarity=epic]{--rw-tier:var(--rw-epic)}
+#shopPage .economy-card[data-rarity=legendary],#bpBody .cp-card[data-rarity=legendary]{--rw-tier:var(--rw-legendary)}
+#shopPage .economy-card[data-rarity=mythic],#bpBody .cp-card[data-rarity=mythic]{--rw-tier:var(--rw-mythic)}
+#shopPage .economy-card:not(:has(.doodly-framed)) .collection-art,#bpBody .cp-art{background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--rw-tier,#83729e) 24%,transparent),transparent 69%);isolation:isolate}
+#shopPage .collection-illustration{object-fit:contain;filter:drop-shadow(0 5px 4px #17112b55)}
+#shopPage .economy-card .rw-description{font-size:11px;line-height:1.4;margin:4px 0;color:var(--muted)}
+#bpBody .cp-card[data-rarity=epic],#bpBody .cp-card[data-rarity=legendary],#bpBody .cp-card[data-rarity=mythic]{background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--rw-tier) 25%,#403253),#30243f 72%);border-color:var(--rw-tier);box-shadow:inset 0 0 10px color-mix(in srgb,var(--rw-tier) 22%,transparent),0 2px #20182e}
+#bpBody .cp-card[data-state=ready]{outline:2px solid #a9f5c7;outline-offset:-2px}#bpBody .cp-card .cp-item-img{filter:drop-shadow(0 2px 3px #17112b70)}
+/* Battle Pass overlays and their matching avatar apertures. */
+.doodly-framed[data-frame=frame_gilded_quill]{
+ --frame-art:url('art/rework/frame_gilded_quill.png?v=3.4.1');
+ --rw-frame-mask:url('art/rework/frame_gilded_quill_mask.png?v=3.4.1');
+}
+.doodly-framed[data-frame=frame_solar_palette]{
+ --frame-art:url('art/rework/frame_solar_palette.png?v=3.4.1');
+ --rw-frame-mask:url('art/rework/frame_solar_palette_mask.png?v=3.4.1');
+}
+.doodly-framed[data-frame=frame_crimson_myth]{
+ --frame-art:url('art/rework/frame_crimson_myth.png?v=3.4.1');
+ --rw-frame-mask:url('art/rework/frame_crimson_myth_mask.png?v=3.4.1');
+}
+.doodly-framed:is([data-frame=frame_gilded_quill],[data-frame=frame_solar_palette],[data-frame=frame_crimson_myth])>.doodly-frame-avatar{
+ left:50%;top:50%;width:100%;height:100%;border-radius:0;
+ -webkit-mask:var(--rw-frame-mask) center/100% 100% no-repeat;
+ mask:var(--rw-frame-mask) center/100% 100% no-repeat;
+}
+.doodly-framed:is([data-frame=frame_gilded_quill],[data-frame=frame_solar_palette],[data-frame=frame_crimson_myth])>.doodly-frame-overlay{
+ mask-image:none;-webkit-mask-image:none;filter:none;
+}
+.rpg-bag-row .rw-bag-art{width:32px;height:32px;object-fit:contain;flex:none}
+.rpg-bag-row .rw-bag-art+strong{flex:1}
+#effectLayer.doodly-rework-fx{position:fixed!important;inset:0;display:grid;place-items:center;pointer-events:none;z-index:1500;overflow:hidden;isolation:isolate;gap:0;background:none}
+#effectLayer.doodly-rework-fx[hidden]{display:none!important}
+.rw-fx-stage{position:absolute;left:50%;top:43%;width:0;height:0;pointer-events:none;display:grid;place-items:center}
+.rw-fx-core,.rw-fx-halo,.rw-particle{position:absolute;display:block;grid-area:1/1;pointer-events:none;transform-origin:center;max-width:none;max-height:none}
+.rw-fx-core{width:clamp(95px,23vw,170px);height:clamp(95px,23vw,170px);z-index:2;filter:drop-shadow(0 3px 7px #251b4d88)}
+.rw-fx-halo{width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--item-glow) 40%,transparent),transparent 70%);z-index:0}
+.rw-fx-caption{position:absolute;top:calc(43% + clamp(56px,12vw,92px));left:50%;transform:translateX(-50%);padding:10px 20px;background:#29213f;color:#fff8e9;border:2px solid var(--item-glow);border-radius:18px;box-shadow:0 5px 0 #171126,0 7px 25px #211a3b55;font:800 clamp(16px,3vw,24px)/1.25 system-ui,sans-serif;max-width:88vw;width:max-content;text-align:center;z-index:4}
+.rw-particle{z-index:1;background:var(--particle-color);width:18px;height:18px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+.rw-rings{width:95px;height:95px;border-radius:50%;border:3px solid var(--particle-color);background:transparent;clip-path:none}.rw-splash,.rw-puff,.rw-embers{border-radius:50%;clip-path:none}.rw-rain{width:5px;height:32px;border-radius:5px;clip-path:none}.rw-glitch,.rw-confetti{width:22px;height:9px;clip-path:none;border-radius:2px}.rw-ribbon{width:62px;height:16px;clip-path:none;border-radius:100% 15%}.rw-art-particle{clip-path:none;background:none;width:46px;height:46px}.rw-particle-img{width:100%;height:100%;object-fit:contain}
+@media(prefers-reduced-motion:reduce){#bpBody .cp-card{animation:none!important}.rw-particle,.rw-fx-halo{display:none!important}}
+
+/* AI PNG sprites: no vector particles, fixed aspect, no stray avatar outside ring. */
+.rw-fx-core{object-fit:contain}.rw-particle.rw-art-particle{width:32px;height:32px;border:0;border-radius:0;clip-path:none;background:none;box-shadow:none}.rw-fx-halo{display:none}.rw-particle-img{object-fit:contain}

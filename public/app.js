@@ -12,7 +12,11 @@ function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(
 function button(text,cls,fn){const b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);return b;}
 function portrait(index,cls='avatar-portrait',decorative=false,frame=''){
  const i=Number.isInteger(index)&&index>=0&&index<AVATARS.length?index:0,a=AVATARS[i],img=el('img',cls);
- img.src=a.src||window.DOODLY_AVATAR_IMAGES?.[a.id]||'/avatars/'+a.id+'.webp?v=1.3.3';img.alt=decorative?'':a.name;img.width=256;img.height=256;img.draggable=false;img.decoding='async';if(a.skin)img.classList.add('skin-'+a.skin);if(!['frame_rainbow','frame_fire','frame_aurora','frame_ink','frame_petals','frame_stardust',"frame_gilded_quill","frame_solar_palette","frame_crimson_myth"].includes(frame))return img;const wrap=el('span',cls+' doodly-framed'),overlay=el('span','doodly-frame-overlay');wrap.dataset.frame=frame;img.classList.remove(cls);img.classList.add('doodly-frame-avatar');overlay.setAttribute('aria-hidden','true');wrap.append(img,overlay);return wrap;
+ const legacy=a.src||window.DOODLY_AVATAR_IMAGES?.[a.id]||'/avatars/'+a.id+'.webp?v=1.3.3';
+ const artwork=window.DoodlyItemArt?.url('skin'+i);
+ img.src=artwork||legacy;
+ if(artwork)img.addEventListener('error',()=>{img.src=legacy;if(a.skin)img.classList.add('skin-'+a.skin);},{once:true});
+ img.alt=decorative?'':a.name;img.width=256;img.height=256;img.draggable=false;img.decoding='async';if(a.skin&&!artwork)img.classList.add('skin-'+a.skin);if(!['frame_rainbow','frame_fire','frame_aurora','frame_ink','frame_petals','frame_stardust',"frame_gilded_quill","frame_solar_palette","frame_crimson_myth"].includes(frame))return img;const wrap=el('span',cls+' doodly-framed'),overlay=el('span','doodly-frame-overlay');wrap.dataset.frame=frame;img.classList.remove(cls);img.classList.add('doodly-frame-avatar');overlay.setAttribute('aria-hidden','true');wrap.append(img,overlay);return wrap;
 }
 function selectAvatar(i){if(i>7&&!window.DoodlyShop?.owns('skin'+i))return;avatar=i;localStorage.setItem('doodly-avatar',i);drawAvatars();window.DoodlyShop?.selectionChanged();window.DoodlyProfile?.selectionChanged();}
 function drawAvatars(){

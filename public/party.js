@@ -34,7 +34,29 @@ async function openCartoonPass(){
  function setBusy(b){busy=bpBusy=b;$('bpBack').disabled=$('bpQuest').disabled=b;}
  function update(s){data=validate(s);if(s.wallet)api.getWallet()?.accept(s.wallet);passBadge(data);}
  async function transact(action,payloads){if(busy||!payloads.length)return;setBusy(true);notice='Đang xử lý…';renderSafe();let done=0;try{for(const x of payloads){update(await api.request(action,x));done++;const msg=root.querySelector('.cp-status');if(msg)msg.textContent='Đang xử lý '+done+'/'+payloads.length+'…';}notice=action==='pass_buy'?'Đã mở Premium!':'Đã nhận '+done+' phần thưởng!';}catch(e){notice=(done?'Đã nhận '+done+' phần thưởng. ':'')+(e.message||'Chưa xử lý được.');}finally{setBusy(false);renderSafe();if(done&&live())window.DoodlyMotion?.reward(root.querySelector('.cp-status'),action==='pass_buy'?'gold':'mint');}}
- function art(reward,cls='cp-art'){const box=E('div',cls),item=reward?.item||'',avatar=Number(data.wallet?.profile?.avatar)||0;try{if(item.startsWith('frame_'))box.append(api.portrait(avatar,'cp-item-img',true,item));else if(/^skin\d+$/.test(item))box.append(api.portrait(Number(item.slice(4)),'cp-item-img',true));else if(/^sticker\d+$/.test(item)){const s=window.DoodlyCatStickers?.byId(Number(item.slice(7)));if(s)box.append(window.DoodlyCatStickers.image(s,'cp-item-img'));}else if(['correct_bloom','correct_ink','wrong_glitch','win_ribbon','win_firework','lose_feather','lose_moon'].includes(item)){const im=E('img','cp-item-img');im.src='/art/'+item+'.webp';im.alt='';im.onerror=()=>box.replaceChildren(E('span','cp-gem','✦'));box.append(im);}}catch{}if(!box.childNodes.length)box.append(E('span',item?'cp-gem':reward?.coins?'cp-coin':'cp-empty',item?'✦':reward?.coins?'DC':'—'));return box;}
+ function art(reward,cls='cp-art'){
+  const box=E('div',cls),item=reward?.item||'',avatar=Number(data.wallet?.profile?.avatar)||0;
+  try{
+   if(item.startsWith('frame_'))box.append(api.portrait(avatar,'cp-item-img',true,item));
+   else if(/^skin\d+$/.test(item))box.append(api.portrait(Number(item.slice(4)),'cp-item-img',true));
+   else if(/^sticker\d+$/.test(item)){
+    const sticker=window.DoodlyCatStickers?.byId(Number(item.slice(7)));
+    if(sticker)box.append(window.DoodlyCatStickers.image(sticker,'cp-item-img'));
+   }else{
+    const legacy=['correct_bloom','correct_ink','wrong_glitch','win_ribbon','win_firework','lose_feather','lose_moon'].includes(item)?'/art/'+item+'.webp':null;
+    const image=window.DoodlyItemArt?.image(item||(reward?.coins?'coins':''),'cp-item-img');
+    const fallback=()=>{if(legacy){
+     const im=E('img','cp-item-img');im.src=legacy;im.alt='';
+     im.onerror=()=>box.replaceChildren(placeholder());box.replaceChildren(im);
+    }else box.replaceChildren(placeholder());};
+    const placeholder=()=>E('span',item?'cp-gem':reward?.coins?'cp-coin':'cp-empty',item?'✦':reward?.coins?'DC':'—');
+    if(image){image.addEventListener('error',fallback,{once:true});box.append(image);}
+    else fallback();
+   }
+  }catch{}
+  if(!box.childNodes.length)box.append(E('span','cp-gem','✦'));
+  return box;
+ }
  function renderSafe(){try{render();}catch(e){showError(e);}}
  function render(){
  if(!live()||!data)return;
