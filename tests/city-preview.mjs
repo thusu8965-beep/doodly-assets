@@ -19,6 +19,7 @@ await db.exec(fs.readFileSync('supabase/migrations/20261217090000_city40.sql','u
 await db.exec(fs.readFileSync('supabase/migrations/20261217120000_city_market.sql','utf8'))
 await db.exec(fs.readFileSync('supabase/migrations/20261217120001_city_hotels_chat.sql','utf8'))
 await db.exec(fs.readFileSync('supabase/migrations/20261217120002_city_fortune.sql','utf8'))
+await db.exec(fs.readFileSync('supabase/migrations/20261217120003_city_room_settings.sql','utf8'))
 await db.exec('set role anon')
 } catch(e){console.error(e.message,e.position,e.where);process.exit(1)}
 const root=path.resolve('public')
@@ -47,6 +48,6 @@ const handler=async(req,res)=>{
  }catch(e){console.log(e.message,e.where);res.writeHead(400);res.end(JSON.stringify({message:e.message,code:e.code}))}
 }
 for(const address of ['127.0.0.1']) {
-  http.createServer(handler).listen(3292,address,()=>console.log('Ready',address))
+  http.createServer(handler).listen(3297,address,()=>console.log('Ready',address))
 }
 

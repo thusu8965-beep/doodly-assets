@@ -326,6 +326,7 @@ function invest() {
   render();
 }
 function next() {
+  game.deadline=Date.now()+(game.seconds??90)*1000;
   if(!game.doubles || player().out) {
     game.doubles=0;
     do {
@@ -490,6 +491,7 @@ function controls() {
 }
 function render() {
   clearTimeout(timer);
+  window.turnClockUI?.refresh();
   if($('routeDialog').open)$('routeDialog').close();
   const stars=game.tiles.map((t,i)=>starAt(i)?i:null).filter(i=>i!==null);
   $('prizes').replaceChildren(...stars.map(i=>{
@@ -576,20 +578,20 @@ $('newGame').onsubmit=event=>{
   event.preventDefault();
   const city=new FormData(event.target).get('city');
   if(!$('online').hidden) {
-    enterRoom('create',{city,limit:Number($('limit').value)});
+    enterRoom('create',{city,...roomPreferences(false)});
     return;
   }
   const players=Array.from($('seats').children).filter(row=>!row.hidden).map((row,i)=>{
     const input=row.querySelector('input');
     const bot=input.disabled;
-    return {name:bot?'Máy '+i:input.value.trim()||input.placeholder,bot,avatar:i===0?cityAccount?.avatar:null,cash:1500,tickets:2,pos:0,out:false};
+    return {name:bot?'Máy '+i:input.value.trim()||input.placeholder,bot,avatar:i===0?cityAccount?.avatar:null,cash:Number($('startCash').value),tickets:2,pos:0,out:false};
   });
   if(new Set(players.map(p=>p.name.toLowerCase())).size!==players.length) {
     $('notice').textContent='Hãy chọn tên khác nhau cho từng người.';
     return;
   }
   if(saved && !confirm('Bắt đầu ván mới sẽ thay ván đã lưu. Tiếp tục?')) return;
-  game={version:2,second:0,doubles:0,city,players,tiles:makeTiles(cities[city]),turn:0,round:1,limit:Number($('limit').value),phase:'roll',die:0,log:[],message:'Tung xúc xắc để bắt đầu'};
+  game={version:2,second:0,doubles:0,city,players,tiles:makeTiles(cities[city]),turn:0,round:1,...roomPreferences(false),phase:'roll',die:0,log:[],message:'Tung xúc xắc để bắt đầu'};
   $('notice').textContent='';
   openBoard();
 };

@@ -118,3 +118,28 @@ body:has(#play:not([hidden]) #world:not([hidden])){
  #play:has(#world[hidden]) #roomChat{position:static;width:min(540px,92%);margin:10px auto}
  #play:has(#world[hidden]) #chatList{height:96px}
 }
+
+.roomPrefs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 16px;text-align:left}
+.roomPrefs label{display:grid;gap:6px;min-width:0;color:#ffe7a9;font-size:14px;font-weight:800}
+.roomPrefs input{display:block;width:100%;min-width:0;box-sizing:border-box;background:#101739;color:white;border:1px solid #736bad;border-radius:12px;font-size:18px;padding:9px 12px;font-variant-numeric:tabular-nums}
+.roomPrefs input:focus{outline:2px solid #7af5d8}
+.roomPrefs small,#prefInfo{color:#bebbe2;font-size:12px;font-weight:500}
+#hostPrefs{padding:0 0 12px;border-bottom:1px solid #9382cd52}
+#prefInfo{margin-left:9px}
+#guests .player button{margin-left:auto;padding:6px 12px;font-size:13px}
+#addBot{color:#7dffe4;border:1px dashed #68e6c4;background:#15515166;margin-top:10px}
+.turnClock{display:inline-flex;align-items:center;gap:6px;background:#083b3d;color:#8affdb;font:bold 15px/1.25 monospace;font-variant-numeric:tabular-nums;border:1px solid #40bcab;border-radius:12px;padding:6px 10px;white-space:nowrap}
+.turnClock:before{content:'◷';font-size:17px}
+.turnClock.urgent{color:#ffe3cb;background:#762646;border-color:#ff907d;box-shadow:0 0 12px #ff607542}
+dialog .turnClock{float:right;margin:0 0 6px 6px}
+#chanceDialog .turnClock{float:none;margin:0 auto 6px}
+@media(max-width:650px){
+ .roomPrefs{gap:7px}
+ .roomPrefs label{font-size:12px}
+ .roomPrefs input{padding:8px 6px;font-size:16px}
+ .roomPrefs small{font-size:10px}
+ .turnClock{font-size:12px;padding:5px;gap:3px}
+ .turnClock:before{display:none}
+ #play .gameHead{white-space:nowrap}
+}
+@media(max-width:380px){body:has(#play:not([hidden]) #world:not([hidden])) #play .gameHead h2{display:none}}

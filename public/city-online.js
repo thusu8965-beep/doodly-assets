@@ -47,6 +47,7 @@ async function requestRoom(op, room, args) {
     signal:AbortSignal.timeout(10000)
   });
   const data=await response.json();
+  if(data.serverNow)window.turnClockUI.align(data.serverNow);
   if(!response.ok) {
     if(data.code==='P0001') throw Error(data.message);
     if(data.code==='PGRST202') throw Error('Máy chủ chưa cập nhật chế độ online.');
@@ -72,7 +73,8 @@ function drawLobby() {
   }else receiveChat(onlineRoom);
   $('code').textContent=onlineRoom.code;
   $('invite').value=location.href;
-  $('settings').textContent=cities[game.city].name+' · '+game.limit+' vòng · '+game.players.length+'/4';
+  $('settings').textContent=cities[game.city].name+' · '+(game.initialCash??1500)+' xu · '+game.limit+' vòng · '+(game.seconds??90)+' giây/lượt · '+game.players.length+'/4';
+  drawPreferences();
   $('guests').replaceChildren();
   game.players.forEach((p,index)=>{
     const row=element('div','','player');
@@ -80,10 +82,14 @@ function drawLobby() {
     row.innerHTML=portrait(index);
     row.append(element('b',p.name+(index===onlineRoom.me?' (bạn)':'')));
     if(!index) row.append(element('small','Chủ phòng'));
+    if(p.bot){
+      row.append(element('small','Máy'));
+      if(onlineRoom.me===0)row.append(marketButton('Gỡ bot',()=>sendAction('remove_bot',{seat:index})));
+    }
     $('guests').append(row);
   });
   $('start').hidden=onlineRoom.me!==0;
-  $('waiting').textContent=game.players.length<2?'Mời thêm ít nhất một người để bắt đầu.':
+  $('waiting').textContent=game.players.length<2?'Mời bạn hoặc thêm bot để bắt đầu.':
     onlineRoom.me===0?'Bạn có thể bắt đầu hoặc chờ thêm bạn bè.':'Đang chờ chủ phòng bắt đầu…';
 }
 async function applyRoom(data) {
@@ -98,6 +104,7 @@ async function applyRoom(data) {
   if(!wasWaiting && data.state.phase!=='lobby' && motion && motion.id!==game.motion?.id){
     await animateJourney(motion);
   }
+  const previousTurn=game?.turn;
   onlineRoom=data;
   game=data.state;
   if(initial) {
@@ -108,6 +115,9 @@ async function applyRoom(data) {
     window.scrollTo(0,0);
   }
   if(game.phase==='lobby') return drawLobby();
+  if(!initial&&game.turn!==previousTurn){
+    for(const d of document.querySelectorAll('dialog[open]'))d.close();
+  }
   $('lobby').hidden=true;
   game.tiles=makeTiles(cities[game.city]);
   for(const [pos,tile] of Object.entries(game.lots)) Object.assign(game.tiles[pos],tile);
@@ -196,7 +206,7 @@ function onlineControls() {
   if(game.turn!==onlineRoom.me) {
     const waiting=game.players[onlineRoom.me].out?'Bạn đang xem ván đấu':'Đang chờ '+player().name+'…';
     $('action').append(element('small',waiting));
-    if(onlineRoom.expired) action('Bỏ qua lượt quá giờ',()=>sendAction('skip'));
+
   } else if(game.phase==='draw') {
     action('Rút lá bài',drawChance);
   } else if(game.phase==='roll') {
@@ -234,7 +244,14 @@ $('joinForm').onsubmit=e=>{e.preventDefault();enterRoom('join');};
 $('copyCode').onclick=()=>copyInvite(onlineRoom.code);
 $('copyInvite').onclick=()=>copyInvite(location.href);
 $('leave').onclick=exitOnline;
-$('start').onclick=()=>sendAction('start');
+$('start').onclick=async()=>{
+  if(!$('hostPrefs').reportValidity())return;
+  if(preferencesChanged()){
+    await sendAction('configure',roomPreferences(true));
+    if(!onlineRoom||game.phase!=='lobby'||preferencesChanged())return;
+  }
+  await sendAction('start');
+};
 $('reconnect').onclick=()=>sendAction('sync',{},previousCode);
 try {
   credential=localStorage.getItem('doodly.city.seat');

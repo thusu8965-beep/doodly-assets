@@ -19,6 +19,7 @@ await db.exec(fs.readFileSync('supabase/migrations/20261217090000_city40.sql','u
 await db.exec(fs.readFileSync('supabase/migrations/20261217120000_city_market.sql','utf8'))
 await db.exec(fs.readFileSync('supabase/migrations/20261217120001_city_hotels_chat.sql','utf8'))
 await db.exec(fs.readFileSync('supabase/migrations/20261217120002_city_fortune.sql','utf8'))
+await db.exec(fs.readFileSync('supabase/migrations/20261217120003_city_room_settings.sql','utf8'))
 
 // Fixtures exist only in this isolated, in-memory PostgreSQL instance.
 let code='',revision;
@@ -135,4 +136,80 @@ assert.equal(s.players[0].name,'Bob');
 await act('join',{name:'Alice'},0);
 s=await act('start',{},1);assert.equal(s.phase,'roll');
 console.log('Verified skip, complete sets, even builds, hotel, emergency sales, automatic rematch and host transfer');
+
+// Settings, timeouts and AI use the real production function under an in-memory row lock.
+const prefs={name:'Host',city:'sg',limit:7,seconds:15,initialCash:2300};
+await assert.rejects(act('create',{...prefs,seconds:14}));
+await assert.rejects(act('create',{...prefs,limit:101}));
+await assert.rejects(act('create',{...prefs,initialCash:99}));
+s=await act('create',prefs);
+await act('add_bot');
+s=await act('join',{name:'Guest'},1);
+assert.equal(s.players[2].cash,2300);
+await assert.rejects(act('configure',prefs,1));
+await assert.rejects(act('add_bot',{},1));
+await assert.rejects(act('remove_bot',{seat:2}));
+s=await act('add_bot');
+assert.equal(s.players.length,4);
+await assert.rejects(act('add_bot'));
+await act('remove_bot',{seat:3});
+s=await act('configure',{limit:6,seconds:20,initialCash:2700});
+assert.ok(s.players.every(p=>p.cash===2700));
+s=await act('start');
+await assert.rejects(act('add_bot'));
+await assert.rejects(act('configure',prefs));
+const deadline=s.deadline;
+s=await act('travel',{steps:1});
+assert.equal(s.deadline,deadline);
+s=await act('auction');
+assert.ok(s.remaining>0 && s.remaining<=20000);
+s=await act('pass');
+assert.equal(s.market.actor,1);
+async function ageBot(){
+  await db.query("update doodly.city40_rooms set changed_at=now()-interval '2 seconds' where code=$1",[code]);
+}
+async function expire(){
+  await db.query("update doodly.city40_rooms set state=jsonb_set(state,'{deadline}','1') where code=$1",[code]);
+}
+await ageBot();
+const prev=revision;
+s=await act('sync',{},1);
+assert.equal(s.market.actor,2);
+assert.equal(s.market.leader,1);
+assert.equal(s.market.high,30);
+const after=revision;
+await act('sync',{revision:prev});
+assert.equal(revision,after);
+await expire();
+s=await act('sync');
+assert.equal(s.phase,'end');
+assert.equal(s.lots[1].owner,1);
+assert.ok(s.deadline>1&&!s.remaining);
+s=await act('propose',{actor:1,take:1,give:null,cash:100});
+await ageBot();s=await act('sync');
+assert.equal(s.lots[1].owner,0);
+assert.equal(s.phase,'end');
+s=await act('propose',{actor:2,take:null,give:1,cash:-100});
+await expire();s=await act('sync');
+assert.equal(s.phase,'end');
+assert.equal(s.lots[1].owner,0);
+await expire();s=await act('sync',{},1);
+assert.equal(s.turn,1);
+const timeoutRev=revision;
+await act('sync',{revision:timeoutRev-1});
+assert.equal(revision,timeoutRev);
+await ageBot();s=await act('sync');
+assert.equal(s.motion.seat,1);
+await act('leave');
+await expire();
+s=await act('sync',{},1);
+if(s.phase!=='over'){
+  await db.query("update doodly.city40_rooms set state=jsonb_set(state,'{phase}',to_jsonb('over'::text)) where code=$1",[code]);
+}
+s=await act('rematch',{},1);
+assert.equal(s.players[0].name,'Guest');
+assert.ok(s.players[1].bot);
+assert.deepEqual([s.initialCash,s.limit,s.seconds],[2700,6,20]);
+await act('start',{},1);
+console.log('Settings limits, host permissions, bot seats, bids, trades, roll, timeout races, rematch and host transfer verified');
 }finally{await db.close()}
