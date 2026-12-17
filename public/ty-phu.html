@@ -57,9 +57,9 @@
   <div id="tools3d">
     <button id="mode3d">Bản 2D</button><button id="spinLeft" aria-label="Xoay trái">↶</button><button id="spinRight" aria-label="Xoay phải">↷</button><button id="tilt">Nhìn từ trên</button><button id="sun">Ban đêm</button><button id="audioBtn">Bật âm</button>
   </div>
-  <nav id="finance"><button id="buildings">Xây nhà</button><button id="bank">Ngân hàng</button><button id="trade">Giao dịch</button><button id="sideToggle" aria-expanded="false">Người chơi</button><button id="chatToggle" aria-expanded="false">Chat <b id="unread"></b></button></nav>
+  <nav id="finance"><button id="buildings">Xây nhà</button><button id="bank">Ngân hàng</button><button id="trade">Giao dịch</button><button id="sideToggle" aria-expanded="false">Người chơi</button></nav>
   <section id="roomChat" hidden aria-label="Chat trong ván">
-    <div><strong id="chatTitle">Chat trong ván</strong><button id="chatClose" aria-label="Đóng chat">×</button></div>
+    <div><strong id="chatTitle">Chat trong ván</strong></div>
     <div id="chatList" role="log"></div>
     <form id="chatForm"><input id="chatText" maxlength="180" autocomplete="off" required placeholder="Nhắn trong ván…" aria-label="Tin nhắn"><button class="primary">Gửi</button></form>
     <small id="chatInfo" role="status"></small>
@@ -96,7 +96,8 @@
     </svg>
   </div>
   <b id="awardTitle"></b><h2 id="winnerName"></h2><div id="scores"></div>
-  <form method="dialog"><button class="primary">Xem lại bàn cờ</button></form>
+  <p id="returnInfo" hidden>Cả phòng tự về phòng chờ sau khoảng 8 giây.</p>
+  <form method="dialog"><button class="primary" id="again">Chơi lại</button><button type="button" id="quitRoom">Rời phòng</button></form>
 </dialog>
 <dialog id="chanceDialog"  aria-labelledby="cardLabel">
   <div id="cardLabel"></div>
@@ -116,15 +117,16 @@
   <h2>Luật chơi</h2><p>Chạm ô để xem thông tin. Kéo ngang để xoay 360°, kéo dọc để nghiêng. Khi phóng to, kéo để di chuyển và dùng nút xoay để đổi hướng. Dùng Bản 2D để chuyển sang bàn phẳng.</p>
   <p><b>Đường đua 40 ô</b> · Mỗi người có 1.500 xu. Đi theo chiều kim đồng hồ bằng tổng hai xúc xắc. Qua hoặc đến Xuất phát nhận 200 xu một lần.</p>
   <p><b>Săn sao</b> · Bốn ô có ngôi sao đổi vị trí mỗi vòng. Dừng đúng ô nhận ngay 120 xu trước khi tính tiền thuê hoặc mua đất. Mỗi người có 2 vé đi thẳng để tự chọn bước đi từ 1 đến 6 ô thay cho tung xúc xắc. Dùng vé kết thúc chuỗi đổ đôi. Ô Lễ hội tặng thêm một vé.</p>
-  <p><b>Đổ đôi</b> · Giải quyết ô vừa đến rồi tung thêm. Ba đôi liên tiếp hoặc gặp Kẹt xe sẽ đưa bạn về Trạm nghỉ, kết thúc lượt và không thưởng qua Xuất phát. Lượt sau đi bình thường.</p>
-  <p><b>Đầu tư</b> · Khi dừng ở ô trống, mua theo giá niêm yết hoặc mở đấu giá. Thuê cơ bản bằng 20% giá. Trước khi tung hoặc cuối lượt, mở Xây nhà để quản lý đất của bạn. Mỗi ô xây tối đa 4 nhà, sau đó nâng thành khách sạn. Mỗi cấp tốn 50% giá đất. Mỗi nhà tăng tiền thuê thêm 40% giá đất. Khách sạn thay cả 4 nhà, cộng 280% giá đất vào tiền thuê cơ bản. Đủ bộ tăng gấp đôi phần cơ bản. Không xây trên ga, bến hay đất thế chấp.</p>
+  <p><b>Đổ đôi</b> · Giải quyết ô vừa đến rồi tung thêm. Ba lần đổ đôi liên tiếp, ô 30 hoặc thẻ tạm giam đưa bạn vào tù tại ô 10, hủy lượt thêm và không nhận lương khi chuyển vào tù. Tự đi đến ô 10 chỉ là thăm tù.</p>
+  <p><b>Ra tù</b> · Trước khi tung, trả 50 xu hoặc dùng thẻ ra tù để chơi bình thường. Hoặc thử đổ đôi trong 3 lượt. Thành công thì đi theo kết quả vừa tung, không được lượt thêm. Trượt lần thứ ba phải trả 50 xu rồi đi theo kết quả vừa tung. Trong tù vẫn thu tiền thuê, giao dịch và xây nhà, không được dùng vé đi thẳng.</p>
+  <p><b>Đầu tư</b> · Khi dừng ở ô trống, mua theo giá niêm yết hoặc mở đấu giá. Thuê cơ bản bằng 20% giá. Khi không đủ tiền mua đất trống, bạn có thể bỏ qua mà không đấu giá. Muốn xây, cần sở hữu đủ 3 đất cùng màu chưa thế chấp. Chỉ xây trên ô ít nhà nhất trong nhóm. Không cần đứng trên ô đó. Mở Xây nhà trước khi tung hoặc cuối lượt. Mỗi ô xây tối đa 4 nhà, sau đó nâng thành khách sạn. Mỗi cấp tốn 50% giá đất. Mỗi nhà tăng tiền thuê thêm 40% giá đất. Khách sạn thay cả 4 nhà, cộng 280% giá đất vào tiền thuê cơ bản. Đủ bộ tăng gấp đôi phần cơ bản. Không xây trên ga, bến hay đất thế chấp.</p>
   <p><b>Bán nhà</b> · Thu lại nửa chi phí mỗi cấp. Hạ khách sạn còn 4 nhà. Khi thiếu tiền trả nợ, ngân hàng bán từng cấp từ đất rẻ nhất cho đủ tiền rồi mới thế chấp nếu cần. Phải bán hết nhà trên ô muốn thế chấp.</p>
-  <p><b>Chat</b> · Giữ 40 tin gần nhất của ván. Online chỉ người trong phòng đọc được. Khi chơi chung máy, người đang hành động đứng tên tin nhắn.</p>
+  <p><b>Chat</b> · Khung chat luôn hiện, giữ 40 tin gần nhất. Lịch sử được xóa khi cả phòng về sảnh chờ. Online chỉ người trong phòng đọc được. Khi chơi chung máy, người đang hành động đứng tên tin nhắn.</p>
   <p><b>Đấu giá</b> · Người vừa dừng đi trước, sau đó lần lượt theo thứ tự ghế. Tăng ít nhất 10 xu, không vượt số dư. Bỏ cuộc không được quay lại. Người trả cao nhất nhận ô, nếu tất cả bỏ cuộc ô vẫn trống. Lượt trở về người mở phiên.</p>
   <p><b>Ngân hàng</b> · Thế chấp nhận nửa giá gốc, chuộc trả khoản vay cộng 10%. Ô thế chấp không thu thuê, không tính vào bộ, không được xây hay giao dịch. Tổng tài sản trừ số xu phải chuộc.</p>
   <p><b>Giao dịch</b> · Trước khi tung hoặc sau khi xử lý ô, chọn đối tác rồi mua, bán hoặc đổi mỗi bên một ô kèm xu bù chênh lệch. Mỗi bên phải giao ít nhất một ô hoặc xu. Công trình chuyển theo đất. Đối tác có thể từ chối. Khi chơi chung máy, chuyển máy cho người được nêu tên để xác nhận.</p>
   <p><b>Giao thông</b> · Mua ga hoặc bến giá 200. Có 1, 2, 3 hoặc 4 tuyến thì mỗi tuyến thu 30, 60, 120 hoặc 240 xu. Không xây trên tuyến.</p>
-  <p><b>Sự kiện</b> · Lễ hội tặng 150. Thuế và phí trừ 100. Đến ô Cơ hội, bấm Rút lá bài để lật thẻ. Dùng Xem lại lá bài để đọc 8 thẻ gần nhất. Mỗi thẻ chỉ tác dụng một lần, ngẫu nhiên cộng 160, cộng 100, trừ 60 hoặc trừ 100. Chạm vào ô để xem chi tiết. Số dưới ô là giá mua, chuyển thành giá thuê khi đã có chủ.</p>
+  <p><b>Sự kiện</b> · Lễ hội tặng 150. Thuế và phí trừ 100. Đến ô Cơ hội (5, 25, 37) hoặc Khí vận (15, 17, 35), bấm Rút lá bài để lật thẻ. Dùng Xem lại lá bài để đọc 8 thẻ gần nhất. Mỗi bộ có 10 sự kiện rút ngẫu nhiên, có thể lặp lại. Thẻ ra tù được giữ đến khi dùng. Xem lại không áp dụng hiệu ứng lần nữa. Chạm vào ô để xem chi tiết. Số dưới ô là giá mua, chuyển thành giá thuê khi đã có chủ.</p>
   <p><b>Thắng ván</b> · Nếu đã thế chấp hết mà vẫn thiếu xu thì trả hết tiền mặt, trả đất về bàn và bị loại. Người cuối cùng trụ lại thắng. Hết số vòng, cộng tiền mặt, giá mua và chi phí xây dựng. Bằng điểm cùng thắng.</p>
   <p><b>Online</b> · Sau 90 giây người khác có thể xử lý quá giờ, tính là bỏ đấu giá hoặc từ chối đề nghị. Có người rời ván sẽ hủy phiên đấu giá. Dùng cùng trình duyệt để trở lại. Phòng hết hạn sau 24 giờ không hoạt động.</p>
   <form method="dialog"><button class="primary">Đã hiểu</button></form>

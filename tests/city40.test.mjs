@@ -25,7 +25,8 @@ for (const city of ['sg','hn']) test(city+' has 40 spaces and eight complete dis
   const run=match(city);
   assert.equal(run('game.tiles.length'),40);
   assert.equal(run('game.tiles.filter(t=>t.group===8).length'),4);
-  assert.equal(run('game.tiles.filter(t=>t.name==="Cơ hội").length'),6);
+  assert.equal(run('game.tiles.filter(t=>t.name==="Cơ hội").length'),3);
+  assert.equal(run('game.tiles.filter(t=>t.name==="Khí vận").length'),3);
   for(let i=0;i<8;i++) assert.equal(run('game.tiles.filter(t=>t.group==='+i+').length'),3);
 });
 test('cross the start once, extra turn and third double penalty',()=>{
@@ -38,7 +39,7 @@ test('cross the start once, extra turn and third double penalty',()=>{
   assert.equal(run('game.doubles'),0);
   assert.equal(run('next();game.turn'),1);
 });
-test('traffic cancels extra roll without a start bonus',()=>{
+test('jail cancels extra roll without a start bonus',()=>{
   const run=match();
   run('player().pos=22;throwDice(4,4)');
   assert.equal(run('player().pos'),10);
@@ -47,14 +48,16 @@ test('traffic cancels extra roll without a start bonus',()=>{
 });
 test('rent, development limits and rail network',()=>{
   const run=match();
-  run('player().pos=1;arrive();invest();arrive();invest();arrive()');
-  assert.equal(run('game.phase'),'offer');
-  assert.equal(run('rent(land())'),60);
-  run('game.tiles[2].owner=game.tiles[4].owner=0;arrive();invest();arrive();invest();arrive()');
-  assert.equal(run('rent(land())'),160);
-  assert.equal(run('game.phase'),'offer');
+  run('player().pos=1;arrive();invest();arrive();invest()');
+  assert.equal(run('game.phase'),'end');
+  assert.equal(run('rent(land())'),20);
+  run('game.tiles[2].owner=game.tiles[4].owner=0;arrive();invest();arrive()');
+  assert.equal(run('rent(land())'),80);
+  assert.equal(run('game.phase'),'end');
   assert.equal(run('assets(0)'),1700);
-  run('invest();arrive();invest();arrive()');
+  run("marketAction('build',{lot:1})");
+  assert.equal(run('land().shops'),1);
+  run("for(let n=1;n<=4;n++){marketAction('build',{lot:2});marketAction('build',{lot:4});marketAction('build',{lot:1})}");
   assert.equal(run('rent(land())'),320);
   assert.equal(run('game.phase'),'end');
   run('for(const t of game.tiles) if(t.group===8)t.owner=0;player().pos=3;arrive()');
@@ -112,10 +115,10 @@ test('chance waits for a draw, settles once, and retains eight recent cards',()=
 });
 test('a negative chance card can end the game',()=>{
   const run=match();
-  run('player().cash=50;player().pos=17;arrive();Math.random=()=>.31;drawChance()');
+  run('player().cash=50;player().pos=17;arrive();Math.random=()=>.11;drawChance()');
   assert.equal(run('player().out'),true);
   assert.equal(run('game.phase'),'over');
-  assert.equal(run('game.cards[0].kind'),1);
+  assert.equal(run('game.cards[0].kind'),11);
 });
 
 test('mortgage blocks rent and sale until redeemed',()=>{
@@ -142,7 +145,7 @@ test('auction settles once and a swap requires consent',()=>{
 
 test('sell a hotel back to four houses, then liquidate only enough for debt',()=>{
   const run=match();
-  run("game.phase='end';game.tiles[1].owner=0;for(let i=0;i<6;i++)marketAction('build',{lot:1})");
+  run("game.phase='end';game.tiles[1].owner=game.tiles[2].owner=game.tiles[4].owner=0;game.tiles[2].shops=game.tiles[4].shops=4;for(let i=0;i<6;i++)marketAction('build',{lot:1})");
   assert.equal(run('game.tiles[1].shops'),5);
   assert.equal(run('player().cash'),1250);
   run("marketAction('pledge',{lot:1});marketAction('sell',{lot:1})");
@@ -153,4 +156,44 @@ test('sell a hotel back to four houses, then liquidate only enough for debt',()=
   assert.equal(run('game.players[1].cash'),1560);
   assert.equal(run('player().cash'),0);
   assert.ok(!run('game.tiles[1].pledged'));
+});
+
+test('visits are safe, prisoners cannot use tickets, bail and pardons are single-use',()=>{
+  const r=match();
+  r("player().pos=10;arrive()");
+  assert.ok(!r('player().jail'));
+  r("player().pos=30;arrive();game.phase='roll';player().tickets=2;travel(1)");
+  assert.equal(r('player().tickets'),2);
+  assert.equal(r("release('pardon');player().jail"),3);
+  r("release('bail');release('bail')");
+  assert.equal(r('player().cash'),1450);
+  r("jail(player());player().pardons=1;release('pardon')");
+  assert.equal(r('player().jail+player().pardons'),0);
+});
+test('jail doubles move once, third miss charges and moves using same dice',()=>{
+  const r=match();
+  r("jail(player());throwDice(1,1)");
+  assert.equal(r('player().pos'),12);
+  assert.equal(r('game.doubles'),0);
+  r("jail(player());throwDice(1,2);throwDice(2,3)");
+  assert.equal(r('player().jail'),1);
+  assert.equal(r('player().pos'),10);
+  r('throwDice(3,4)');
+  assert.equal(r('player().pos'),17);
+  assert.equal(r('player().cash'),1450);
+  assert.equal(r('game.phase'),'draw');
+});
+test('all 20 card effects are resolved once with the original draw location',()=>{
+  const amounts=[160,-100,100,-60,0,0,0,200,110,50,120,-80,100,-120,-40,0,0,-50,115,200];
+  for(let i=0;i<20;i++){
+    const r=match(),pos=i<10?5:17;
+    r('player().tickets=2;game.tiles[1].owner=game.tiles[3].owner=0;game.tiles[1].shops=2;player().pos='+pos+';arrive();Math.random=()=>'+((i%10+.5)/10)+';drawChance();drawChance()');
+    assert.equal(r('game.cards[0].kind'),i);
+    assert.equal(r('game.cards[0].pos'),pos);
+    assert.equal(r('player().cash'),1500+amounts[i]);
+    assert.equal(r('player().pos'),i===7?0:i===4?10:pos);
+    assert.equal(r('player().pardons||0'),[5,15].includes(i)?1:0);
+    assert.equal(r('player().tickets'),i===6?4:[9,16].includes(i)?3:2);
+    assert.equal(r('game.players[1].cash'),i===17?1550:1500);
+  }
 });

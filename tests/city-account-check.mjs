@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto';
 const first=randomBytes(32).toString('hex'),second=randomBytes(32).toString('hex');
 let room='';
 async function request(op,token,member,args={}) {
-  const res=await fetch('http://127.0.0.1:3284/rest/v1/rpc/doodly_city40_action',{
+  const res=await fetch('http://127.0.0.1:3292/rest/v1/rpc/doodly_city40_action',{
     method:'POST',headers:{'Content-Type':'application/json',...(member?{Authorization:'Bearer local-demo'}:{})},
     body:JSON.stringify({op,token,room,args})
   });
@@ -40,7 +40,7 @@ await assert.rejects(request('next',first,false,{revision:chance.revision}));
 await assert.rejects(request('draw',second,true,{revision:chance.revision}));
 const reveal=await request('draw',first,false,{revision:chance.revision});
 assert.equal(reveal.state.cards.length,1);
-assert.equal(reveal.state.players[1].cash,1500+[160,-100,100,-60][reveal.state.cards[0].kind]);
+assert.equal(reveal.state.players[1].cash,1500+[160,-100,100,-60,0,0,0,200,50,50][reveal.state.cards[0].kind]);
 await assert.rejects(request('draw',first,false,{revision:chance.revision}));
 await assert.rejects(request('draw',first,false,{revision:reveal.revision}));
 assert.deepEqual((await request('sync',second,true)).state.cards,reveal.state.cards);

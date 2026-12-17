@@ -7,7 +7,49 @@ const cities = {
     places:['Hà Đông','Vạn Phúc','Yên Nghĩa','Mỹ Đình','Cầu Giấy','Nghĩa Tân','Đống Đa','Khâm Thiên','Kim Liên','Long Biên','Ngọc Lâm','Bát Tràng','Ba Đình','Kim Mã','Trúc Bạch','Nhật Tân','Tây Hồ','Quảng An','Đồng Xuân','Mã Mây','Hàng Bạc','Tràng Tiền','Hồ Gươm','Hàng Đào'] }
 };
 const districts=['#bf6a42','#16a4c9','#9557df','#ec7260','#089979','#4361cf','#cf3984','#eaa318'];
-const events=[['Đơn hàng lớn',160],['Sửa mặt tiền',-100],['Hội chợ',100],['Phí vận chuyển',-60]];
+const events=[
+["Đơn hàng lớn",160,"Đơn hàng cuối tuần bán sạch trong một giờ.","📦"],
+["Sửa mặt tiền",-100,"Gió lớn làm hỏng biển hiệu. Thuê thợ sửa ngay.","🛠️"],
+["Hội chợ",100,"Gian hàng của bạn thắng giải được yêu thích nhất.","🎡"],
+["Phí vận chuyển",-60,"Cầu đóng để sửa chữa. Xe giao hàng phải vòng xa.","🚚"],
+["Lệnh tạm giam",0,"Vào tù ngay, không nhận thưởng qua Xuất phát.","🚨"],
+["Giấy ân xá",0,"Giữ thẻ này để ra tù miễn phí vào đầu lượt.","🗝️"],
+["Cặp vé tốc hành",0,"Tặng hai vé đi thẳng để tự chọn bước đi.","🚄"],
+["Chuyến xe về nhà",200,"Về thẳng Xuất phát và nhận lương một lần.","🏁"],
+["Phố lên giá",50,"Nhận 50 xu và thêm 30 xu cho mỗi tài sản bạn sở hữu.","🏙️"],
+["Vé vàng",50,"Nhận thêm một vé đi thẳng và tiền thưởng.","🎫"],
+["Trúng vé số",120,"Dãy số trên tấm vé cũ bất ngờ trúng thưởng.","🎟️"],
+["Viện phí",-80,"Thanh toán hóa đơn khám sức khỏe định kỳ.","🩺"],
+["Đêm nhạc từ thiện",0,"Nhà tài trợ thưởng 50 xu cho mỗi người còn trong ván, tính cả bạn.","🎵"],
+["Vỡ đường nước",-120,"Đường ống bị vỡ. Bạn phải sửa gấp trong đêm.","💧"],
+["Sơn sửa khu phố",0,"Trả 20 xu mỗi nhà và 100 xu mỗi khách sạn.","🎨"],
+["Luật sư hỗ trợ",0,"Giữ thẻ này để ra tù miễn phí vào đầu lượt.","⚖️"],
+["Ngày hội xe buýt",0,"Bạn nhận thêm một vé đi thẳng miễn phí.","🚌"],
+["Quà tân gia",-50,"Tặng 50 xu cho người tiếp theo còn trong ván.","🎁"],
+["Mùa du lịch",40,"Nhận 40 xu và thêm 75 xu cho mỗi ga hoặc bến của bạn.","⛵"],
+["Thừa kế bất ngờ",200,"Bạn nhận được một khoản thừa kế từ gia đình.","💎"]
+];
+const fortuneAt=i=>[15,17,35].includes(i);
+function jail(p){
+  p.pos=10;p.jail=3;game.doubles=0;
+}
+function release(op){
+  const p=player();
+  if(!p.jail||game.phase!=='roll')return;
+  if(onlineRoom)return sendAction(op);
+  if(op==='bail'&&p.cash>=50)p.cash-=50;
+  else if(op==='pardon'&&p.pardons)p.pardons--;
+  else return;
+  p.jail=0;
+  record(op==='bail'?'Ra tù · −50 xu':'Ra tù bằng thẻ');
+  render();
+}
+function jailControls(){
+  const p=player();
+  action('Đổ đôi · còn '+p.jail+' lần',onlineRoom?()=>sendAction('roll'):roll);
+  if(p.cash>=50)action('Ra tù · 50 xu',()=>release('bail'),false);
+  if(p.pardons)action('Dùng thẻ ra tù',()=>release('pardon'),false);
+}
 const faces = ['cat','fox','panda','frog'];
 const colors = ['#ffbe56','#52e2d0','#fc87bd','#a6a1ff'];
 const key = 'doodly.city.v2';
@@ -61,11 +103,11 @@ function seats() {
   $('count').onchange();
 }
 function makeTiles(city) {
-  const special={0:'Xuất phát',10:'Trạm nghỉ',20:'Lễ hội',30:'Kẹt xe',7:'Thuế đất',27:'Phí đô thị'};
+  const special={0:'Xuất phát',10:'Nhà tù',20:'Lễ hội',30:'Vào tù',7:'Thuế đất',27:'Phí đô thị'};
   let n=0;
   return Array.from({length:40},(_,i)=>{
     if (i%10===3) return {name:city.stops[Math.floor(i/10)],price:200,group:8,owner:null,shops:0};
-    if (special[i] || [5,7].includes(i%10)) return {name:special[i]||'Cơ hội'};
+    if (special[i] || [5,7].includes(i%10)) return {name:special[i]||(fortuneAt(i)?'Khí vận':'Cơ hội')};
     const group=Math.floor(n/3);
     return {name:city.places[n++],price:100+40*group,group,owner:null,shops:0};
   });
@@ -80,7 +122,16 @@ function rent(t,level=t.shops) {
   if(t.group===8) return 30 * 2**Math.max(0,owned(t)-1);
   return t.price/5 * ((owned(t)===3?2:1)+(level===5?14:2*level));
 }
-function capacity(t) {return t.pledged||t.group===8?0:5;}
+function buildReason(t){
+  if(t.group===8)return 'Không xây trên ga hoặc bến';
+  if(t.pledged)return 'Đất đang thế chấp';
+  if(t.shops>=5)return 'Đã có khách sạn';
+  if(owned(t)!==3)return 'Cần đủ 3 đất cùng màu chưa thế chấp · '+owned(t)+'/3';
+  const lower=game.tiles.find(x=>x.group===t.group&&x.shops<t.shops);
+  if(lower)return 'Xây đều · Ưu tiên '+lower.name;
+  return '';
+}
+function capacity(t){return buildReason(t)?0:5;}
 function assets(i) {
   return game.tiles.filter(t=>t.owner===i).reduce((sum,t)=>sum+t.price*(1+t.shops/2)-(t.pledged?t.price*11/20:0),game.players[i].cash);
 }
@@ -105,7 +156,11 @@ function pay(amount, owner) {
     game.log.unshift('Tự thế chấp '+t.name+' · +'+t.price/2+' xu');
     game.log.length=Math.min(8,game.log.length);
   }
-  if(owner !== undefined) game.players[owner].cash += Math.min(p.cash,amount);
+  if(amount>0) {
+    const paid=Math.min(p.cash,amount);
+    if(owner!==undefined)game.players[owner].cash+=paid;
+    game.payment={id:(game.payment?.id||0)+1,from:game.turn,to:owner??-1,amount:paid};
+  }
   p.cash -= amount;
   if(p.cash < 0) {
     p.cash=0;
@@ -122,7 +177,7 @@ function starAt(i) {
 }
 function travel(steps){
   const p=player();
-  if(game.phase!=='roll'||!(p.tickets>0)||!Number.isInteger(steps)||steps<1||steps>6)return;
+  if(p.jail||game.phase!=='roll'||!(p.tickets>0)||!Number.isInteger(steps)||steps<1||steps>6)return;
   if(onlineRoom)return sendAction('travel',{steps});
   p.tickets--;
   game.doubles=game.die=game.second=0;
@@ -140,7 +195,7 @@ function travelOptions(){
     for(let step=1;step<=6;step++){
       const index=(p.pos+step)%40,t=game.tiles[index],button=element('button','');
       const effect=t.price?(t.owner===null?'Mua '+t.price:t.owner===game.turn?'Đất của bạn':'Thuê '+rent(t)):
-        ({0:'+200',7:'−100',10:'An toàn',20:'+150 và 1 vé',27:'−100',30:'Về ô 10'})[index]||'Rút thẻ';
+        ({0:'+200',7:'−100',10:'Thăm tù',20:'+150 và 1 vé',27:'−100',30:'Vào tù'})[index]||'Rút thẻ';
       const bonus=(p.pos+step>40?200:0)+(starAt(index)?120:0);
       button.append(element('b','+'+step+'  '+t.name),element('span',(bonus?'★ +'+bonus+' · ':'')+effect));
       button.classList.toggle('prize',starAt(index));
@@ -161,20 +216,19 @@ function arrive() {
     if(t.pledged)record(t.name+' · Đang thế chấp, miễn tiền thuê');
     else if(t.owner===null || t.owner===game.turn) {
       if(t.owner===null || (t.shops<capacity(t) && p.cash>=cost())) game.phase='offer';
-      record(t.name+' · '+(game.phase==='offer'?'Thuê '+rent(t)+' xu':t.owner!==null && t.shops>=capacity(t)?'Đã đạt giới hạn xây dựng':'Không đủ xu'));
+      record(t.name+' · '+(game.phase==='offer'?'Thuê '+rent(t)+' xu':buildReason(t)||'Không đủ xu'));
     } else {
       record(t.name+' · Trả '+rent(t)+' xu cho '+game.players[t.owner].name);
       pay(rent(t),t.owner);
     }
   } else if(p.pos===0) record('Xuất phát · Đã nhận 200 xu');
-  else if(p.pos===10) record('Trạm nghỉ · An toàn');
+  else if(p.pos===10) record('Thăm tù · An toàn');
   else if(p.pos===30) {
-    p.pos=10;
-    game.doubles=0;
-    record('Kẹt xe · Về trạm nghỉ, mất lượt tung thêm');
-  } else if(t.name==='Cơ hội'){
+    jail(p);
+    record('Vào tù · Mất lượt tung thêm');
+  } else if(t.name==='Cơ hội'||t.name==='Khí vận'){
     game.phase='draw';
-    record('Cơ hội · Rút một lá bài');
+    record(t.name+' · Rút một lá bài');
   } else {
     if(p.pos===20)p.tickets=(p.tickets??2)+1;
     const [title,amount]=p.pos===20?[t.name+' · +1 vé',150]:[t.name,-100];
@@ -188,14 +242,31 @@ function arrive() {
 function drawChance(){
   if(game.phase!=='draw')return;
   if(onlineRoom)return sendAction('draw');
-  const kind=Math.floor(Math.random()*events.length);
-  const [title,amount]=events[kind];
-  game.cards??=[];
-  game.cards.unshift({id:(game.cards[0]?.id||0)+1,seat:game.turn,round:game.round,pos:player().pos,kind});
-  game.cards.length=Math.min(8,game.cards.length);
+  const p=player(),pos=p.pos;
+  const kind=(fortuneAt(pos)?10:0)+Math.floor(Math.random()*10);
+  const [title,base]=events[kind];
+  let amount=base,to=null;
+  const mine=game.tiles.filter(t=>t.owner===game.turn);
+  if(kind===4)jail(p);
+  if(kind===5||kind===15)p.pardons=(p.pardons||0)+1;
+  if([6,9,16].includes(kind))p.tickets=(p.tickets??0)+(kind===6?2:1);
+  if(kind===7)p.pos=0;
+  if(kind===8)amount+=30*mine.length;
+  if(kind===12)amount=50*game.players.filter(q=>!q.out).length;
+  if(kind===14)amount=-20*mine.reduce((v,t)=>v+t.shops,0);
+  if(kind===17){
+    to=game.turn;
+    do{to=(to+1)%game.players.length;}while(game.players[to].out);
+  }
+  if(kind===18)amount+=75*mine.filter(t=>t.group===8).length;
   game.phase='end';
-  record(title+' · '+(amount>0?'+':'')+amount+' xu');
-  pay(-amount);
+  record(title+(amount?' · '+(amount>0?'+':'')+amount+' xu':''));
+  const before=to===null?0:game.players[to].cash;
+  pay(-amount,to??undefined);
+  if(to!==null)amount=before-game.players[to].cash;
+  game.cards??=[];
+  game.cards.unshift({id:(game.cards[0]?.id||0)+1,seat:game.turn,round:game.round,pos,kind,amount,to});
+  game.cards.length=Math.min(8,game.cards.length);
   if(game.players.filter(p=>!p.out).length===1)game.phase='over';
   else if(player().out)return next();
   render();
@@ -206,20 +277,35 @@ function roll() {
   game.second=dice();
   game.doubles=game.die===game.second?game.doubles+1:0;
   game.steps=game.doubles===3?0:game.die+game.second;
+  if(player().jail){
+    if(!game.doubles&&player().jail>1)game.steps=0;
+    game.doubles=0;
+  }
   game.phase='move';
   game.message='Đang tung xúc xắc…';
   render();
 }
 function move() {
-  if(game.doubles===3){
-    player().pos=10;
-    game.doubles=0;
-    game.phase='end';
-    record('Ba đôi liên tiếp · Về trạm nghỉ');
-    render();
-    return;
-  }
   const p=player();
+  if(game.doubles===3){
+    jail(p);game.phase='end';
+    record('Ba đôi liên tiếp · Vào tù');
+    render();return;
+  }
+  if(p.jail){
+    if(game.die!==game.second){
+      if(--p.jail){
+        game.phase='end';record('Chưa đổ đôi · Còn '+p.jail+' lần thử');
+        render();return;
+      }
+      record('Lần thứ ba · Nộp 50 xu ra tù');pay(50);
+      if(p.out){
+        if(game.players.filter(q=>!q.out).length===1){game.phase='over';render();return;}
+        return next();
+      }
+    }else record('Đổ đôi · Ra tù');
+    p.jail=0;
+  }
   p.pos=(p.pos+1)%game.tiles.length;
   if(!p.pos) {
     p.cash+=200;
@@ -261,11 +347,11 @@ function next() {
 function describe(t,i) {
   if(!t.price) return ({
     0:'Qua đây hoặc dừng đúng ô nhận 200 xu một lần.',
-    10:'Dừng chân miễn phí, lượt sau đi bình thường.',
+    10:'Dừng tại đây chỉ là thăm tù. Nếu bị giam, trả 50 xu, dùng thẻ hoặc thử đổ đôi trong 3 lượt.',
     20:'Tham gia lễ hội và nhận 150 xu.',
-    30:'Chuyển thẳng về trạm nghỉ, hủy lượt tung thêm.',
+    30:'Vào tù ở ô 10, hủy lượt tung thêm.',
     7:'Nộp thuế đất 100 xu.',27:'Đóng phí đô thị 100 xu.'
-  })[i]||'Rút ngẫu nhiên một thẻ từ −100 đến +160 xu.';
+  })[i]||'Rút một trong 10 lá '+t.name+' và thực hiện sự kiện.';
   const owner=t.owner===null?'Chưa có chủ':game.players[t.owner].name+' · Sở hữu '+owned(t)+' ô cùng nhóm';
   const details=t.group===8?'Sở hữu 1 / 2 / 3 / 4 bến hoặc ga thu 30 / 60 / 120 / 240 xu. Không xây nhà.':
     (t.shops===5?'Khách sạn':t.shops+'/4 nhà')+' · '+t.price/2+' xu mỗi cấp. Đủ bộ nhân đôi tiền thuê cơ bản.';
@@ -282,7 +368,7 @@ function drawBoard() {
       tile.style.gridColumn=i<=10?i+1:i<=20?11:i<=30?31-i:1;
       tile.style.gridRow=i<=10?1:i<=20?i-9:i<=30?11:41-i;
       tile.style.setProperty('--band',districts[t.group]||'#243459');
-      const icon=({0:'➜',10:'☕',20:'★',30:'↰',7:'−',27:'−'})[i]||(t.price?'◆':'?');
+      const icon=({0:'➜',10:'🔒',20:'★',30:'↰',7:'−',27:'−'})[i]||(t.price?'◆':fortuneAt(i)?'✦':'?');
       tile.append(element('b',t.group===8?'🚆':t.price?String(i).padStart(2,'0'):icon),element('span',t.name),element('small',''),element('div','','tokens'));
       tile.onclick=()=>{
         $('detail').querySelector('h2').textContent=game.tiles[i].name;
@@ -295,14 +381,15 @@ function drawBoard() {
   board.querySelectorAll('.tile').forEach((tile,i)=>{
     const t=game.tiles[i];
     tile.style.setProperty('--owner',colors[t.owner]||'transparent');
+    tile.dataset.seat=t.owner==null?'':'P'+(t.owner+1);
     tile.classList.toggle('here',player().pos===i);
     tile.classList.toggle('prize',starAt(i));
     tile.classList.toggle('owned',t.owner!=null);
-    const label=t.pledged?'Thế chấp':t.price?(t.owner===null?t.price:(t.shops===5?'KS':'◆'.repeat(t.shops))+' '+rent(t)):({0:'+200',10:'An toàn',20:'+150',30:'Về 10',7:'−100',27:'−100'})[i]||'Rút thẻ';
+    const label=t.pledged?'Thế chấp':t.price?(t.owner===null?t.price:(t.shops===5?'KS':'◆'.repeat(t.shops))+' '+rent(t)):({0:'+200',10:'Thăm tù',20:'+150',30:'Về 10',7:'−100',27:'−100'})[i]||'Rút thẻ';
     const amount=tile.querySelector('small');
     amount.textContent=label;
-    amount.dataset.short=t.pledged?'TC':t.price?(t.owner===null?t.price:rent(t)):({0:'+200',10:'Nghỉ',20:'+150',30:'↰10',7:'−100',27:'−100'})[i]||'Thẻ';
-    tile.title=t.name+' · '+label+(t.owner!=null?' · '+game.players[t.owner].name:'');
+    amount.dataset.short=t.pledged?'TC':t.price?(t.owner===null?t.price:rent(t)):({0:'+200',10:'Thăm',20:'+150',30:'↰10',7:'−100',27:'−100'})[i]||'Thẻ';
+    tile.title=t.name+(t.owner==null?'':' · P'+(t.owner+1)+' '+game.players[t.owner].name)+' · '+label+(t.owner!=null?' · '+game.players[t.owner].name:'');
     tile.setAttribute('aria-label',i+' '+t.name+' '+label);
     const tokens=tile.lastChild;
     tokens.replaceChildren();
@@ -348,12 +435,12 @@ function rankings(){
 }
 function offerText(){
   const t=land();
-  if(t.owner!==null)return t.name+' · Thuê '+rent(t)+' → '+rent(t,t.shops+1)+' xu';
+  if(t.owner!==null)return (t.shops===4?'Nâng khách sạn tại ':'Xây nhà tại ')+t.name+'? · Thuê '+rent(t)+' → '+rent(t,t.shops+1)+' xu';
   const count=game.tiles.filter(x=>x.owner===game.turn&&!x.pledged&&x.group===t.group).length+1;
-  if(player().cash<t.price)return t.name+' · Không đủ xu. Thế chấp hoặc đấu giá.';
+  if(player().cash<t.price)return t.name+' · Thiếu '+(t.price-player().cash)+' xu · Có thể bỏ qua';
   const after=t.group===8?30*2**(count-1):rent(t)*(count===3?2:1);
   const bonus=t.group===8?count+' tuyến · ':count===3?'Đủ bộ · ':'';
-  return t.name+' · '+bonus+'Thuê '+after+' xu · Còn '+(player().cash-cost())+' xu sau mua';
+  return (t.group===8?'Mua tuyến ':'Mua đất ')+t.name+'? · '+bonus+'Thuê '+after+' xu · Còn '+(player().cash-cost())+' xu sau mua';
 }
 function controls() {
   const p=player(), box=$('action');
@@ -365,7 +452,8 @@ function controls() {
     const winners=game.players.filter((p,i)=>scores[i]===best);
     box.append(element('h3',winners.map(p=>p.name).join(' & ')+' thắng!'),element('p',best+' xu tài sản'));
     window.cityCeremony?.();
-    action(onlineRoom?'Về sảnh':'Chơi lại',onlineRoom?exitOnline:setup);
+    action(onlineRoom?'Về phòng chờ':'Chơi lại',onlineRoom?()=>sendAction('rematch'):setup);
+    if(onlineRoom)action('Rời phòng',exitOnline,false);
     return;
   }
   const title=element('h3',p.name);
@@ -373,7 +461,7 @@ function controls() {
     for(const value of [game.second,game.die]) title.prepend(element('i','⚀⚁⚂⚃⚄⚅'[value-1]));
   }
   const prize=['end','offer'].includes(game.phase)&&starAt(p.pos)&&p.tickets!=null;
-  const note=(prize?'★ +120 xu · ':'')+(game.phase==='offer'?offerText():game.message);
+  const note=p.jail&&game.phase==='roll'?'Trong tù · Lần '+(4-p.jail)+'/3'+(p.jail===1?' · Trượt phải nộp 50 xu':''):(prize?'★ +120 xu · ':'')+(game.phase==='offer'?offerText():game.message);
   box.append(title,element('p',note));
   if(game.doubles && game.phase!=='move'&&game.phase!=='draw' && game.phase!=='roll') box.append(element('small','Đổ đôi · Được tung thêm'));
 
@@ -392,10 +480,11 @@ function controls() {
       const pos=(p.pos+step)%40,t=game.tiles[pos];
       return starAt(pos)&&(t.owner===null||t.owner===game.turn);
     });
-    const play=p.tickets&&target?()=>travel(target):roll;
+    const play=p.jail&&p.pardons?()=>release('pardon'):!p.jail&&p.tickets&&target?()=>travel(target):roll;
     const fallback=game.phase==='offer'&&land().owner===null?()=>marketAction('auction'):next;
     timer=setTimeout(game.phase==='roll'?play:choose?invest:fallback,$('chanceDialog').open?4200:1000);
-  } else if(game.phase==='roll') {action('Tung xúc xắc',roll);travelOptions();}
+  } else if(game.phase==='roll'&&p.jail)jailControls();
+  else if(game.phase==='roll') {action('Tung xúc xắc',roll);travelOptions();}
   else if(game.phase==='offer')offerControls();
   else action(game.doubles?'Nhận lượt thêm':'Hết lượt',next);
 }
@@ -417,17 +506,18 @@ function render() {
     row.style.setProperty('--color',colors[i]);
     row.innerHTML=portrait(i);
     const info=element('div','');
-    info.append(element('b',p.name),element('small',p.out?'Phá sản':p.cash+' xu · '+(p.tickets??0)+' vé · Tổng '+assets(i)));
+    info.append(element('b','P'+(i+1)+' · '+p.name),element('small',p.out?'Phá sản':p.cash+' xu · '+(p.jail?'Đang tù · ':'')+(p.pardons?p.pardons+' thẻ ra tù · ':'')+(p.tickets??0)+' vé · Tổng '+assets(i)));
     row.append(info);
     $('players').append(row);
     const chip=element('button','',i===marketActor()?'current':'');
     chip.style.setProperty('--seat',colors[i]);
-    chip.append(element('span',p.name),element('b',p.out?'Đã loại':p.cash+' xu'));
+    chip.append(element('span','P'+(i+1)+' · '+p.name),element('b',p.out?'Đã loại':(p.jail?'🔒 ':p.pardons?'🗝 ':'')+p.cash+' xu'));
     chip.onclick=()=>$('sideToggle').click();
     $('balances').append(chip);
   });
   window.cityView?.sync();
   window.chanceUI?.sync();
+  window.cashFlow?.sync();
   portfolio();
   $('log').replaceChildren(...game.log.map(m=>element('li',m)));
   if(onlineRoom) {
@@ -444,7 +534,14 @@ function render() {
   controls();
 }
 function openBoard() {
-  resetCityChat();
+  // Refresh special spaces in older saves without touching any owned property.
+  const template=makeTiles(cities[game.city]);
+  game.tiles.forEach((t,i)=>{if(!t.price)t.name=template[i].name;});
+  const arriving=onlineRoom&&$('roomChat').parentNode===$('lobby');
+  $('play').append($('roomChat'));
+  if(arriving)receiveChat(onlineRoom);
+  else resetCityChat();
+  window.cashFlow?.reset();
   window.chanceUI?.reset();
   $('setup').hidden=true;
   $('play').hidden=false;

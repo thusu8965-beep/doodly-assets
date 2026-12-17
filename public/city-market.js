@@ -14,8 +14,8 @@ function marketAction(op,args={}){
   const m=game.market,p=player(),seat=game.turn;
   if(['build','sell'].includes(op)){
     const t=game.tiles[args.lot],up=op==='build';
-    if(!['roll','end'].includes(game.phase)||!t||t.owner!==seat||!capacity(t)||
-        (up?(t.shops>=5||p.cash<t.price/2):!t.shops))return;
+    if(!['roll','end'].includes(game.phase)||!t||t.owner!==seat||t.pledged||t.group===8||
+        (up?(!capacity(t)||p.cash<t.price/2):!t.shops))return;
     t.shops+=up?1:-1;
     p.cash+=up?-t.price/2:t.price/4;
     record(lotLabel(t)+' · '+(up?'−'+t.price/2:'+'+t.price/4)+' xu');
@@ -223,6 +223,7 @@ function offerControls(){
   action(label+' · '+cost(),onlineRoom?()=>sendAction('buy'):invest);
   $('action').lastChild.disabled=player().cash<cost();
   $('action').lastChild.dataset.unaffordable=String(player().cash<cost());
+  if(empty&&player().cash<cost())action('Bỏ qua',onlineRoom?()=>sendAction('decline'):next,false);
   action(empty?'Đấu giá':'Bỏ qua',empty?()=>marketAction('auction'):onlineRoom?()=>sendAction('next'):next,false);
 }
 $('bank').onclick=bank;

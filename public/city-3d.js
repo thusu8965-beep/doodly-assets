@@ -327,11 +327,11 @@ window.cityView=(()=>{
   function paintTile(t,i){
     const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
     const ctx=canvas.getContext('2d');
-    const special={0:'➜',10:'☕',20:'★',30:'↰',7:'−100',27:'−100'};
+    const special={0:'➜',10:'Thăm',20:'★',30:'↰ 10',7:'−100',27:'−100'};
     const dark=night&&!starAt(i)&&i%10!==0;
     ctx.fillStyle=dark?(t.price?(t.group===8?'#25445d':'#212745'):'#392761'):starAt(i)?'#ffde76':t.group===8?'#bee4f9':t.price?'#fff5db':i%10?'#d5edff':'#ffcd64';
     ctx.fillRect(0,0,256,256);
-    ctx.fillStyle=starAt(i)?'#cd6518':districts[t.group]||'#295779';ctx.fillRect(0,0,256,52);
+    ctx.fillStyle=i===30?'#c42d50':i===10?'#536582':fortuneAt(i)?'#008777':starAt(i)?'#cd6518':districts[t.group]||'#295779';ctx.fillRect(0,0,256,52);
     ctx.textAlign='center';ctx.fillStyle='white';ctx.font='bold 38px Arial';
     ctx.fillText((starAt(i)?'★ ':'')+String(i).padStart(2,'0')+(t.shops===5?' · KS':t.shops?' · '+t.shops+'N':''),128,40,235);
     ctx.strokeStyle=dark?'#a3c3ff78':'#ffffff95';ctx.lineWidth=7;ctx.strokeRect(4,4,248,248);
@@ -342,8 +342,14 @@ window.cityView=(()=>{
     ctx.fillText(compact?words.map(w=>w[0]).join(''):split?words.slice(0,-1).join(' '):t.name,128,!compact&&split?105:132,238);
     if(split&&!compact) ctx.fillText(words.at(-1),128,153,235);
     ctx.font=compact?'bold 70px Arial':'bold 52px Arial';ctx.fillStyle=dark?'#ffdc78':'#833d24';
-    ctx.fillText(t.pledged?'TC':t.price?(t.owner===null?t.price:rent(t)):(special[i]||'?'),128,221,210);
-    if(t.owner!=null){ctx.fillStyle=colors[t.owner];ctx.fillRect(0,228,256,28);}
+    ctx.fillText(t.pledged?'TC':t.price?(t.owner===null?t.price:rent(t)):(special[i]||(fortuneAt(i)?'✦':'?')),128,221,210);
+    if(t.owner!=null){
+      ctx.fillStyle=colors[t.owner];ctx.fillRect(0,228,256,28);
+      ctx.fillRect(0,0,256,54);
+      ctx.fillStyle='#111533';ctx.font='900 46px Arial';
+      ctx.fillText((starAt(i)?'★ ':'')+'P'+(t.owner+1)+' · '+(t.pledged?'TC':t.shops===5?'KS':t.shops?t.shops+'N':String(i).padStart(2,'0')),128,44,246);
+      ctx.fillStyle=districts[t.group]||'#25445d';ctx.fillRect(0,54,256,10);
+    }
     const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
     const label=tiles[i].label;
     label.material.map?.dispose();label.material.map=map;label.material.needsUpdate=true;
@@ -365,6 +371,11 @@ window.cityView=(()=>{
     geometry.round=new T.RoundedBoxGeometry(1,1,1,2,.12);
     geometry.ring=new T.TorusGeometry(1,.047,7,44);
     materials={};lights=[];tiles=[];pawns=[];positions=[];buildings=[];cache='';
+    const prison=group(5,.16,-5.63);
+    box(prison,'#223453',0,.29,0,.83,.55,.18);
+    for(let k=-3;k<=3;k++)box(prison,'#ccd9ea',k*.116,.3,0,.033,.5,.22);
+    box(prison,'#f5544b',0,.59,0,.91,.06,.27,true);
+    box(prison,'#ffce4f',0,.29,0,.17,.14,.26,true);
     sky=new T.HemisphereLight('#fffbf2','#9c9dbb',1.95);scene.add(sky);
     sun=new T.DirectionalLight('#ffefd2',2.1);sun.position.set(-5,10,4);scene.add(sun);
     sun.castShadow=true;
@@ -428,7 +439,7 @@ window.cityView=(()=>{
       });
       pair.append(die);
     }
-    const total=element('b',steps===0?'Ba đôi liên tiếp':die===second?'Đổ đôi  ✦  '+(die+second)+' ô':(die+second)+' ô','diceTotal');
+    const total=element('b',steps===0?(player().jail?'Chưa đổ đôi':'Ba đôi liên tiếp'):die===second?'Đổ đôi  ✦  '+(die+second)+' ô':(die+second)+' ô','diceTotal');
     pair.append(total);
     (active?host:middle).append(pair);
     setTimeout(()=>pair.remove(),1450);
@@ -473,7 +484,26 @@ window.cityView=(()=>{
         const g=group(x+Math.sin(angle)*.63,.15,z-Math.cos(angle)*.63);
         g.rotation.y=-angle;
         buildings.push(g);
-        const trim=t.pledged?'#7d8298':colors[t.owner];
+        const trim=colors[t.owner];
+        // Screen-facing owner badges remain legible as the camera turns.
+        const badgeKey='badge'+t.owner;
+        if(!materials[badgeKey]){
+          const canvas=document.createElement('canvas');
+          canvas.width=144;canvas.height=84;
+          const ctx=canvas.getContext('2d');
+          ctx.fillStyle='#161531';ctx.fillRect(0,0,144,84);
+          ctx.fillStyle=trim;ctx.fillRect(5,5,134,74);
+          ctx.fillStyle='#161531';ctx.font='900 68px Arial';ctx.textAlign='center';
+          ctx.fillText('P'+(t.owner+1),72,67);
+          const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+          materials[badgeKey]=new T.SpriteMaterial({map,depthTest:false});
+        }
+        const badge=new T.Sprite(materials[badgeKey]);
+        badge.scale.set(.56,.33,1);
+        badge.position.set(0,t.shops===5?1.32:.78,-.49);
+        badge.renderOrder=12;g.add(badge);
+        box(g,'#152038',0,.025,-.32,.055,.045,.38);
+        box(g,trim,0,badge.position.y/2,-.49,.032,badge.position.y,.032,true);
         const count=t.shops;
         box(g,trim,0,.035,0,count ? .93 : .46,.07,count ? .38 : .16,true);
         if(!count)return;
@@ -482,14 +512,14 @@ window.cityView=(()=>{
           box(g,'#6c234b',0,.39,0,.65,.72,.31);
           for(let floor=0;floor<4;floor++){
             const y=.22+floor*.14;
-            box(g,'#ff7359',0,y+.065,0,.71,.032,.35);
+            box(g,trim,0,y+.065,0,.71,.032,.35);
             for(let col=-2;col<=2;col++)box(g,'#fff4af',col*.12,y,0,.064,.062,.322,true);
           }
           box(g,'#ffbd45',0,.16,0,.34,.04,.48,true);
           box(g,'#372653',0,.81,0,.41,.17,.26);
           for(const x of [-.064,.064])box(g,'#ffeb83',x,.85,0,.038,.17,.28,true);
           box(g,'#ffeb83',0,.85,0,.15,.034,.28,true);
-          box(g,'#ff7864',0,.969,0,.46,.046,.3);
+          box(g,trim,0,.969,0,.46,.046,.3);
           for(const x of [-.07,.07])box(g,'#ffef94',x,1,0,.035,.025,.19,true);
           box(g,'#ffef94',0,1,0,.15,.025,.038,true);
         }else{
@@ -497,7 +527,7 @@ window.cityView=(()=>{
           for(let k=0;k<count;k++){
             const home=group((k-(count-1)/2)*w,0,0,g);
             box(home,'#fff0c6',0,.18,0,w*.86,.23,.26);
-            mesh(home,'roof','#15916b',0,.37,0,w*.71,.18,.23).rotation.y=Math.PI/4;
+            mesh(home,'roof',trim,0,.37,0,w*.71,.18,.23).rotation.y=Math.PI/4;
             box(home,'#73374d',-w*.16,.14,0,w*.18,.15,.27);
             box(home,'#ffd355',w*.17,.21,0,w*.22,.07,.28,true);
             box(home,'#a75640',w*.24,.38,-.065,w*.12,.15,.05);
@@ -526,14 +556,6 @@ window.cityView=(()=>{
         face.renderOrder=10;face.position.y=.5;face.scale.setScalar(.53);g.add(face);
       }
       const g=pawns[i];g.visible=!p.out;
-      const delta=p.cash-g.userData.balance;
-      if(delta && !reduced){
-        const tag=element('strong',p.name+'  '+(delta>0?'+':'')+delta+' xu','cashDelta');
-        tag.style.top=(25+10*i)+'%';
-        tag.style.color=delta>0?'#93ffd5':'#ffaba0';
-        host.append(tag);setTimeout(()=>tag.remove(),1400);
-      }
-      g.userData.balance=p.cash;
       const stacked=game.players.filter(q=>!q.out&&q.pos===p.pos).length>1;
       const [x,z]=model(p.pos);
       if(positions[i]!==undefined&&positions[i]!==p.pos){
@@ -564,11 +586,13 @@ window.cityView=(()=>{
     const viewAngle=angle+.38*fly;
     const sin=Math.sin(viewAngle),cos=Math.cos(viewAngle),a=top?1.54:(pitch+=(elevation-pitch)*(reduced?1:.24))-.25*fly;
     const ratio=host.clientWidth/Math.max(1,host.clientHeight);
-    const half=(Math.abs(cos)+Math.abs(sin))*6.04/(zoomed?1.65:1)/(1+fly*.5);
+    const half=(Math.abs(cos)+Math.abs(sin))*6.32/(zoomed?1.65:1)/(1+fly*.5);
     const height=host.clientHeight, upper=host.clientWidth<760?174:host.clientWidth<=980?122:94, lower=dock.offsetHeight+25;
-    const h=half*Math.max(1/ratio,(Math.sin(a)+.066)*height/Math.max(height*.4,height-upper-lower));
-    const offset=h*(upper-lower)/height;
-    camera.left=-h*ratio;camera.right=h*ratio;camera.top=h+offset;camera.bottom=-h+offset;
+    const rail=host.clientWidth>=981?Math.min(300,host.clientWidth*.22)+24:0;
+    const chatSpace=rail?0:Math.min(140,height*.15);
+    const h=half*Math.max(height/Math.max(1,host.clientWidth-rail),(Math.sin(a)+.066)*height/Math.max(height*.4,height-upper-lower-chatSpace));
+    const offset=h*(upper-lower-chatSpace)/height;
+    camera.left=-h*ratio+h*rail/height;camera.right=h*ratio+h*rail/height;camera.top=h+offset;camera.bottom=-h+offset;
     camera.position.set(dx+sin*Math.cos(a)*24,Math.sin(a)*24,dz+cos*Math.cos(a)*24);
     camera.lookAt(dx,0,dz);camera.updateProjectionMatrix();
     for(const {label} of tiles)label.rotation.z=Math.round(angle/(Math.PI/2))*Math.PI/2;

@@ -20,7 +20,7 @@ async function animateJourney(motion){
       status.textContent='Đang tung xúc xắc…';
       window.cityView.toss(die,second,steps);
       await pause(lowMotion?100:920);
-      status.textContent=die+' + '+second+' = '+(die+second)+(steps?' ô':' · Ba đôi liên tiếp');
+      status.textContent=die+' + '+second+' = '+(die+second)+(steps?' ô':p.jail?' · Chưa đổ đôi':' · Ba đôi liên tiếp');
       await pause(lowMotion?500:640);
     }
     for(let n=1;n<=steps;n++){
@@ -42,7 +42,7 @@ async function animateJourney(motion){
       await pause(lowMotion?125:350);
     }
     if(p.pos===30||!steps){
-      status.textContent=steps?'Kẹt xe · Về trạm nghỉ':'Ba đôi liên tiếp · Về trạm nghỉ';
+      status.textContent=steps?'Vào tù · Về ô 10':p.jail?'Không đổ đôi · Chưa thể đi':'Ba đôi liên tiếp · Vào tù';
       await pause(550);
     }
   }finally{
@@ -62,12 +62,11 @@ async function playLocalMotion(){
 
 window.chanceUI=(()=>{
   const dialog=$('chanceDialog'), deck=$('deck'),take=$('takeCard'),close=$('closeCard');
-  const stories=[
-    ['📦','Một cửa hàng đặt mua cả lô hàng của bạn. Thu tiền lời!'],
-    ['🛠️','Mưa lớn làm hỏng biển hiệu. Trả chi phí sửa cửa hàng.'],
-    ['🎡','Gian hàng của bạn đông khách nhất hội chợ. Nhận tiền thưởng!'],
-    ['🚚','Xe giao hàng phải đi đường vòng. Thanh toán phụ phí.']
-  ];
+  function theme(fortune){
+    dialog.classList.toggle('fortune',fortune);
+    deck.querySelector('.cardBack b').textContent=fortune?'KHÍ VẬN':'CƠ HỘI';
+    deck.querySelector('.cardBack strong').textContent=fortune?'✦':'?';
+  }
   let lastId=null,autoClose,flipTimer,page=0;
   function reset(){
     clearTimeout(autoClose);clearTimeout(flipTimer);
@@ -75,14 +74,19 @@ window.chanceUI=(()=>{
   }
   function show(entry,flip=false){
     clearTimeout(autoClose);clearTimeout(flipTimer);
-    const [name,amount]=events[entry.kind];
-    const [,story]=stories[entry.kind];
+    const [name,base,story,icon]=events[entry.kind];
+    const amount=entry.amount??base,fortune=entry.kind>=10;
+    theme(fortune);
     $('cardLabel').textContent=game.players[entry.seat].name+' · Vòng '+entry.round+' · Ô '+entry.pos;
-    $('cardCity').textContent='CƠ HỘI  ✦  '+cities[game.city].name.toUpperCase();
-    $('cardTitle').textContent=name;$('cardStory').textContent=story;
-    $('cardArt').innerHTML=window.cityPostcard(entry.kind);
-    $('cardAmount').textContent=(amount>0?'+':'−')+Math.abs(amount)+' xu';
-    deck.classList.toggle('loss',amount<0);
+    $('cardCity').textContent=(fortune?'KHÍ VẬN':'CƠ HỘI')+'  ✦  '+cities[game.city].name.toUpperCase();
+    $('cardTitle').textContent=name;
+    $('cardStory').textContent=entry.to!=null?'Quà tân gia gửi tới '+game.players[entry.to].name+'.':story;
+    const art=$('cardArt');
+    if(entry.kind<4)art.innerHTML=window.cityPostcard(entry.kind);
+    else art.replaceChildren(element('div',icon,'seal'));
+    const special={4:'Vào tù',5:'+1 thẻ ra tù',6:'+2 vé',15:'+1 thẻ ra tù',16:'+1 vé'};
+    $('cardAmount').textContent=special[entry.kind]??((amount>0?'+':'')+amount+' xu'+(entry.kind===9?' · +1 vé':''));
+    deck.classList.toggle('loss',amount<0||entry.kind===4);
     $('flip').setAttribute('aria-hidden','false');
     take.hidden=true;close.hidden=false;close.textContent='Đóng';
     $('cardNav').hidden=game.cards.length<2;
@@ -103,7 +107,8 @@ window.chanceUI=(()=>{
   }
   function prompt(){
     clearTimeout(autoClose);clearTimeout(flipTimer);
-    $('cardLabel').textContent=player().name+' · Ô Cơ hội';
+    theme(fortuneAt(player().pos));
+    $('cardLabel').textContent=player().name+' · Ô '+land().name;
     deck.className='stack';
     $('flip').setAttribute('aria-hidden','true');
     take.hidden=!!player().bot;take.disabled=false;
@@ -141,5 +146,51 @@ window.chanceUI=(()=>{
   $('newer').onclick=()=>show(game.cards[--page]);
   close.onclick=()=>dialog.close();
   dialog.onclose=()=>{clearTimeout(autoClose);clearTimeout(flipTimer);};
+  return {sync,reset};
+})();
+
+// A payment receipt preserves gross rent even after a salary or forced sale.
+window.cashFlow=(()=>{
+  let previous=[],receipt;
+  const clear=()=>document.querySelectorAll('.cashFlight').forEach(n=>n.remove());
+  function reset(){clear();previous=game.players.map(p=>p.cash);receipt=game.payment?.id;}
+  function sync(){
+    const diff=game.players.map((p,i)=>p.cash-previous[i]);
+    previous=game.players.map(p=>p.cash);
+    const pay=game.payment?.id!==receipt?game.payment:null;
+    receipt=game.payment?.id;
+    const loss=diff.findIndex(n=>n<0),gain=diff.findIndex(n=>n>0);
+    if(!pay?.amount&&loss<0&&gain<0)return;
+    const from=pay?.amount?pay.from:loss,to=pay?.amount?pay.to:gain;
+    const amount=pay?.amount||(loss>=0?-diff[loss]:diff[gain]);
+    clear();
+    const card=$('chanceDialog').open;
+    const parent=card?$('chanceDialog'):document.body;
+    const w=innerWidth,h=innerHeight;
+    function anchor(i){
+      const r=$('balances').children[i]?.getBoundingClientRect();
+      if(!card&&r?.width)return [r.left+r.width/2,r.top+r.height/2];
+      return [i<0?w*.5:w*(.22+.56*i/(game.players.length-1)),i<0?h*.46:h*.21];
+    }
+    const [x,y]=anchor(from),[u,v]=anchor(to);
+    const name=i=>i<0?'Ngân hàng':game.players[i].name;
+    const tag=element('strong',name(from)+' → '+name(to)+' · '+amount+' xu','cashFlight cashNotice');
+    tag.classList.toggle('debit',to<0);
+    parent.append(tag);
+    const wait=card?450:0;
+    tag.animate([{opacity:0,transform:'translate(-50%,12px)'},{opacity:1,offset:.16},{opacity:1,offset:.82},{opacity:0,transform:'translate(-50%,-8px)'}],
+      {duration:2100,delay:wait,fill:'both'}).onfinish=()=>tag.remove();
+    if(lowMotion)return;
+    for(let i=0;i<8;i++){
+      const coin=element('i','₫','cashFlight flyingCoin');
+      parent.append(coin);
+      const frame=(a,b,k)=>({transform:'translate('+a+'px,'+b+'px) rotateY('+k+'deg)'});
+      const bend=(i%3+1)*14;
+      coin.animate([{...frame(x,y,0),opacity:0},{opacity:1,offset:.12},
+        frame((x+u)/2+(x===u?bend:0),(y+v)/2-bend,360),
+        {opacity:1,offset:.88},{...frame(u,v,720),opacity:0}],
+        {duration:880,delay:wait+i*80,easing:'ease-in-out',fill:'both'}).onfinish=()=>coin.remove();
+    }
+  }
   return {sync,reset};
 })();

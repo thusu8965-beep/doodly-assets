@@ -4,7 +4,7 @@ function construction(){
   const body=marketDialog('Nhà & khách sạn');
   const lots=myLots(game.turn,true).filter(({t})=>t.group!==8);
   body.append(element('h3',player().name+' · '+player().cash+' xu'),
-    element('small','4 nhà → Khách sạn. Bán một cấp thu lại 50% phí xây.'));
+    element('small','Đủ 3 đất cùng màu, xây đều từ ô ít nhà nhất. 4 nhà → Khách sạn. Bán thu lại 50%.'));
   if(!lots.length)body.append(element('p','Bạn cần sở hữu đất chưa thế chấp để xây nhà. Không xây trên ga và bến.'));
   for(const {t,i} of lots){
     const card=element('div','','propertyCard');
@@ -23,32 +23,31 @@ function construction(){
     }
     if(!hotel){
       const build=marketButton((step===4?'Khách sạn':'Xây nhà')+' −'+t.price/2,()=>change('build'),true);
-      build.disabled=player().cash<t.price/2;
+      build.disabled=!!buildReason(t)||player().cash<t.price/2;
       row.append(build);
     }
     if(step)row.append(marketButton((hotel?'Hạ còn 4 nhà':'Bán nhà')+' +'+t.price/4,()=>change('sell')));
-    card.append(element('b',lotLabel(t)),meter,
+    card.append(element('b',lotLabel(t)),meter,element('small',buildReason(t)||'Có thể xây · '+t.price/2+' xu'),
       element('small','Thuê '+rent(t)+' xu'+(hotel?' · Tối đa':' → '+rent(t,step+1)+' xu khi nâng cấp')),row);
     body.append(card);
   }
 }
 $('buildings').onclick=construction;
 
-let chatSeq=0,chatRows=[],unread=0;
+let chatSeq=0,chatRows=[];
 function resetCityChat(){
-  chatSeq=0;chatRows=[];unread=0;
+  chatSeq=0;chatRows=[];
   $('chatText').value='';
   $('chatInfo').textContent='';
   $('chatForm').querySelector('button').disabled=false;
-  toggleChat(false);
+  $('roomChat').hidden=false;
+  $('chatText').disabled=false;
+  $('chatText').placeholder='Nhắn trong phòng…';
+  $('chatTitle').textContent='Chat phòng';
   receiveChat(onlineRoom||{seq:game.chat?.[0]?.id||0,chat:game.chat||[]});
 }
 function receiveChat(data){
   if(!data.chat||data.seq<chatSeq)return;
-  if($('roomChat').hidden&&onlineRoom){
-    unread+=data.chat.filter(m=>m.id>chatSeq&&m.seat!==onlineRoom.me).length;
-    $('unread').textContent=unread||'';
-  }
   chatSeq=data.seq;
   chatRows=data.chat;
   const list=$('chatList');
@@ -63,18 +62,6 @@ function receiveChat(data){
   }
   if(follow)list.scrollTop=list.scrollHeight;
 }
-function toggleChat(open){
-  $('roomChat').hidden=!open;
-  $('chatToggle').setAttribute('aria-expanded',String(open));
-  unread=0;$('unread').textContent='';
-  if(open){
-    $('chatList').scrollTop=$('chatList').scrollHeight;
-    $('chatText').focus();
-  }
-}
-$('chatToggle').onclick=()=>toggleChat($('roomChat').hidden);
-$('chatClose').onclick=()=>toggleChat(false);
-$('roomChat').onkeydown=e=>{if(e.key==='Escape')toggleChat(false);};
 $('chatForm').onsubmit=async e=>{
   e.preventDefault();
   const field=$('chatText'),btn=e.currentTarget.querySelector('button');

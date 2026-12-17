@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto';
 const first=randomBytes(32).toString('hex'),second=randomBytes(32).toString('hex');
 let room='';
 async function request(op,token,member,args={}) {
-  const res=await fetch('http://127.0.0.1:3284/rest/v1/rpc/doodly_city40_action',{
+  const res=await fetch('http://127.0.0.1:3292/rest/v1/rpc/doodly_city40_action',{
     method:'POST',headers:{'Content-Type':'application/json',...(member?{Authorization:'Bearer local-demo'}:{})},
     body:JSON.stringify({op,token,room,args})
   });
@@ -95,37 +95,9 @@ await act(first,'auction');
 await act(first,'bid',{bid:1250});
 await act(second,'pass');
 await assert.rejects(act(second,'build',{lot:1}));
-for(let i=1;i<=5;i++){
-  s=await act(first,'build',{lot:1});
-  assert.equal(s.lots[1].shops,i);
-}
 await assert.rejects(act(first,'build',{lot:1}));
-await assert.rejects(act(first,'pledge',{lot:1}));
 await act(first,'next');
 s=await act(second,'travel',{steps:1});
-assert.equal(s.players[1].cash,1200);
-assert.equal(s.players[0].cash,300);
-await act(second,'next');
-s=await act(first,'sell',{lot:1});
-assert.equal(s.players[0].cash,325);
-assert.equal(s.lots[1].shops,4);
-console.log('Hotel, rent, downgrade, chat isolation and unchanged game revision verified');
-room='';
-result=await request('create',first,false,{name:'A',city:'sg',limit:20});
-room=result.code;
-await act(second,'join',{name:'B'});
-await act(first,'start');
-await act(first,'travel',{steps:1});
-await act(first,'auction');
-await act(first,'bid',{bid:1250});
-await act(second,'pass');
-for(let i=1;i<=5;i++) await act(first,'build',{lot:1});
-await act(first,'next');
-await act(second,'travel',{steps:2});
-await act(second,'buy');
-await act(second,'next');
-s=await act(first,'travel',{steps:6});
-assert.equal(s.players[0].cash,0);
-assert.equal(s.lots[1].shops,1);
-assert.ok(!s.lots[1].pledged);
-console.log('Emergency building sales covered tax before mortgage');
+assert.equal(s.players[1].cash,1480);
+assert.equal(s.players[0].cash,270);
+console.log('Building without a complete group rejected, base rent verified');

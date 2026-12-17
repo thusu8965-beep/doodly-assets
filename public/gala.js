@@ -140,6 +140,11 @@ window.cityCeremony=(()=>{
       row.append(element('b',p.name),element('span',p.total<0?'Đã bị loại':p.total.toLocaleString('vi-VN')+' xu'));
       return row;
     }));
+    $('returnInfo').hidden=!onlineRoom;
+    $('again').textContent=onlineRoom?'Về phòng chờ':'Chơi lại';
+    $('again').onclick=()=>onlineRoom?sendAction('rematch'):setup();
+    $('quitRoom').hidden=!onlineRoom;
+    $('quitRoom').onclick=()=>exitOnline();
     $('ceremony').showModal();
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       for(let i=0;i<55;i++){
