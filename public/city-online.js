@@ -38,9 +38,11 @@ function lockButtons(disabled) {
 }
 async function requestRoom(op, room, args) {
   const cfg=window.DOODLY_CONFIG;
-  const response=await fetch(cfg.url+'/rest/v1/rpc/doodly_city_action',{
+  const access=await window.DoodlyAuth.access();
+  if(!access && cityAccount) throw Error('Phiên đã hết hạn. Tải lại để đăng nhập.');
+  const response=await fetch(cfg.url+'/rest/v1/rpc/doodly_city40_action',{
     method:'POST',
-    headers:{apikey:cfg.key,'Content-Type':'application/json'},
+    headers:{apikey:cfg.key,...(access?{Authorization:'Bearer '+access}:{}),'Content-Type':'application/json'},
     body:JSON.stringify({op,room,token:credential,args}),
     signal:AbortSignal.timeout(10000)
   });
@@ -61,7 +63,7 @@ function drawLobby() {
   $('lobby').hidden=false;
   $('code').textContent=onlineRoom.code;
   $('invite').value=location.href;
-  $('settings').textContent=cities[game.city].name+' · '+game.limit+' lượt · '+game.players.length+'/4';
+  $('settings').textContent=cities[game.city].name+' · '+game.limit+' vòng · '+game.players.length+'/4';
   $('guests').replaceChildren();
   game.players.forEach((p,index)=>{
     const row=element('div','','player');
@@ -75,16 +77,20 @@ function drawLobby() {
   $('waiting').textContent=game.players.length<2?'Mời thêm ít nhất một người để bắt đầu.':
     onlineRoom.me===0?'Bạn có thể bắt đầu hoặc chờ thêm bạn bè.':'Đang chờ chủ phòng bắt đầu…';
 }
-function applyRoom(data) {
+async function applyRoom(data) {
   if(data.unchanged) return;
   const initial=!onlineRoom;
   const wasWaiting=initial || game.phase==='lobby';
+  const motion=data.state.motion;
+  if(!wasWaiting && motion && motion.id!==game.motion?.id){
+    await animateJourney(motion);
+  }
   onlineRoom=data;
   game=data.state;
   if(initial) {
     history.replaceState(null,'','?room='+data.code);
     previousCode=data.code;
-    try {localStorage.setItem(lastRoomKey,data.code);} catch {}
+    try {if(!cityAccount) localStorage.setItem(lastRoomKey,data.code);} catch {}
     $('copied').textContent='';
     window.scrollTo(0,0);
   }
@@ -92,10 +98,6 @@ function applyRoom(data) {
   $('lobby').hidden=true;
   game.tiles=makeTiles(cities[game.city]);
   for(const [pos,tile] of Object.entries(game.lots)) Object.assign(game.tiles[pos],tile);
-  if(game.die && land().price && game.phase!=='over') {
-    const note=game.phase==='offer'?'Thuê '+rent(land())+' xu':game.message;
-    game.message=land().name+' · '+note;
-  }
   $('back').textContent=game.phase==='over'?'Về sảnh':'Rời ván';
   if(wasWaiting) openBoard();
   else render();
@@ -104,7 +106,7 @@ function returnToSetup() {
   clearTimeout(polling);
   onlineRoom=null;
   previousCode=null;
-  try {localStorage.removeItem(lastRoomKey);} catch {}
+  try {if(!cityAccount) localStorage.removeItem(lastRoomKey);} catch {}
   history.replaceState(null,'',location.pathname);
   $('back').textContent='Đổi ván';
   $('lobby').hidden=true;
@@ -129,7 +131,7 @@ async function sendAction(op,args={},code=onlineRoom?.code) {
     const result=await request;
     showNetwork('');
     if(op==='leave') returnToSetup();
-    else applyRoom(result);
+    else await applyRoom(result);
   } catch(error) {
     const offline=error.name==='TimeoutError'||error instanceof TypeError;
     const text=offline?'Mất kết nối. '+(onlineRoom?'Đang kết nối lại…':'Hãy thử lại.'):error.message;
@@ -167,7 +169,7 @@ function enterRoom(op, options={}) {
     $('joinError').textContent='Nhập mã phòng 8 ký tự hoặc link mời hợp lệ.';
     return;
   }
-  try {localStorage.setItem('doodly.city.name',name);} catch {}
+  try {if(!cityAccount) localStorage.setItem('doodly.city.name',name);} catch {}
   sendAction(op,{...options,name},op==='join'?code:'');
 }
 function onlineControls() {
@@ -175,12 +177,15 @@ function onlineControls() {
     const waiting=game.players[onlineRoom.me].out?'Bạn đang xem ván đấu':'Đang chờ '+player().name+'…';
     $('action').append(element('small',waiting));
     if(onlineRoom.expired) action('Bỏ qua lượt quá giờ',()=>sendAction('skip'));
+  } else if(game.phase==='draw') {
+    action('Rút lá bài',drawChance);
   } else if(game.phase==='roll') {
     action('Tung xúc xắc',()=>sendAction('roll'));
+    travelOptions();
   } else if(game.phase==='offer') {
-    action((land().owner===null?'Mua đất':'Xây quán')+' · '+cost(),()=>sendAction('buy'));
+    action((land().owner===null?(land().group===8?'Mua tuyến':'Mua đất'):'Xây quán')+' · '+cost(),()=>sendAction('buy'));
     action('Bỏ qua',()=>sendAction('next'),false);
-  } else action('Hết lượt',()=>sendAction('next'));
+  } else action(game.doubles?'Nhận lượt thêm':'Hết lượt',()=>sendAction('next'));
 }
 function exitOnline() {
   if(game.phase==='over') return returnToSetup();
@@ -220,16 +225,39 @@ try {
     localStorage.setItem('doodly.city.seat',token);
     credential=token;
   }
-  previousCode=localStorage.getItem(lastRoomKey);
-  $('nickname').value=localStorage.getItem('doodly.city.name')||'';
+  if(!DoodlyAuth.signed()) previousCode=localStorage.getItem(lastRoomKey);
+  if(!DoodlyAuth.signed()) $('nickname').value=localStorage.getItem('doodly.city.name')||'';
 } catch {credential=null;}
 const invitedCode=new URLSearchParams(location.search).get('room');
-setMode(invitedCode!==null || !!previousCode);
-if(invitedCode!==null) {
-  $('joinCode').value=roomCode(invitedCode);
-  if(credential && previousCode===roomCode(invitedCode)) sendAction('sync',{},previousCode);
-  else $('nickname').focus();
+async function initializeCity() {
+  let warning='';
+  if(DoodlyAuth.signed()) {
+    $('account').textContent='Đang đồng bộ…';
+    lockButtons(true);
+    try {
+      cityAccount=await requestRoom('profile','',{});
+      previousCode=cityAccount.room;
+      $('account').textContent=window.DOODLY_OFFLINE?'Demo · Thoát':cityAccount.name||'Tài khoản Doodly';
+      $('nickname').value=cityAccount.name||'';
+      $('nickname').readOnly=!!cityAccount.name;
+      const seat=$('seats').firstElementChild;
+      seat.querySelector('input').value=cityAccount.name||'';
+      seat.querySelector('img').src='/avatars/'+(avatarFiles[cityAccount.avatar]||'cat')+'.webp';
+    } catch(error) {
+      $('account').textContent='Tài khoản';
+      warning=error.message;
+    } finally {lockButtons(false);}
+  }
+  setMode(invitedCode!==null || !!previousCode);
+  if(warning) showNetwork(warning);
+  if(invitedCode!==null) {
+    $('joinCode').value=roomCode(invitedCode);
+    if(credential && previousCode===roomCode(invitedCode)) sendAction('sync',{},previousCode);
+    else $('nickname').focus();
+  }
 }
+let cityAccount=null;
+initializeCity();
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden && onlineRoom && !busy) scheduleSync(0);
 });

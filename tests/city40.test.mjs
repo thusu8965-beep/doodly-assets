@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+
+// Run the actual browser rules with rendering suspended and deterministic dice.
+const source=readFileSync(new URL('../public/ty-phu.js',import.meta.url),'utf8');
+function match(city='sg') {
+  const ctx=vm.createContext({document:{getElementById:()=>({})}});
+  const evaluate=code=>vm.runInContext(code,ctx);
+  evaluate(source.slice(0,source.lastIndexOf('\nseats();')));
+  evaluate(`render=()=>{};
+    game={city:'${city}',tiles:makeTiles(cities.${city}),doubles:0,turn:0,round:1,limit:20,
+      players:['A','B'].map(name=>({name,pos:0,cash:1500,out:false})),log:[]};
+    function throwDice(a,b) {
+      const queue=[a,b,1];
+      Math.random=()=> (queue.shift()-.5)/6;
+      roll();
+      while(game.phase==='move') move();
+    }`);
+  return evaluate;
+}
+for (const city of ['sg','hn']) test(city+' has 40 spaces and eight complete districts',()=>{
+  const run=match(city);
+  assert.equal(run('game.tiles.length'),40);
+  assert.equal(run('game.tiles.filter(t=>t.group===8).length'),4);
+  assert.equal(run('game.tiles.filter(t=>t.name==="Cơ hội").length'),6);
+  for(let i=0;i<8;i++) assert.equal(run('game.tiles.filter(t=>t.group==='+i+').length'),3);
+});
+test('cross the start once, extra turn and third double penalty',()=>{
+  const run=match();
+  run('player().pos=36;throwDice(2,2)');
+  assert.equal(run('player().cash'),1700);
+  run('next();throwDice(3,3);next();throwDice(1,1)');
+  assert.equal(run('game.turn'),0);
+  assert.equal(run('player().pos'),10);
+  assert.equal(run('game.doubles'),0);
+  assert.equal(run('next();game.turn'),1);
+});
+test('traffic cancels extra roll without a start bonus',()=>{
+  const run=match();
+  run('player().pos=22;throwDice(4,4)');
+  assert.equal(run('player().pos'),10);
+  assert.equal(run('player().cash'),1500);
+  assert.equal(run('next();game.turn'),1);
+});
+test('rent, development limits and rail network',()=>{
+  const run=match();
+  run('player().pos=1;arrive();invest();arrive();invest();arrive()');
+  assert.equal(run('game.phase'),'end');
+  assert.equal(run('rent(land())'),60);
+  run('game.tiles[2].owner=game.tiles[4].owner=0;arrive();invest();arrive();invest();arrive()');
+  assert.equal(run('rent(land())'),160);
+  assert.equal(run('game.phase'),'end');
+  assert.equal(run('assets(0)'),1700);
+  run('for(const t of game.tiles) if(t.group===8)t.owner=0;player().pos=3;arrive()');
+  assert.equal(run('rent(land())'),240);
+  assert.equal(run('game.phase'),'end');
+});
+test('insolvency transfers available cash only, clears assets and ends match',()=>{
+  const run=match();
+  run('game.tiles[1].owner=1;game.tiles[8].owner=0;player().cash=15;player().pos=1;arrive()');
+  assert.equal(run('game.players[1].cash'),1515);
+  assert.equal(run('game.tiles[8].owner'),null);
+  assert.equal(run('game.phase'),'over');
+});
+
+test('star sites rotate among four purchasable properties',()=>{
+  for(const city of ['sg','hn']){
+    const run=match(city);
+    const seen=new Set();
+    for(let round=1;round<=6;round++){
+      run('game.round='+round);
+      const stars=run('game.tiles.flatMap((t,i)=>starAt(i)&&t.price?[i]:[])');
+      assert.equal(stars.length,4);
+      stars.forEach(i=>seen.add(i));
+    }
+    assert.equal(seen.size,24);
+  }
+});
+test('direct travel consumes one ticket and awards the star only once',()=>{
+  const run=match();
+  run('player().tickets=2;game.phase="roll";travel(7);travel(0)');
+  assert.equal(run('player().tickets'),2);
+  run('game.doubles=2;travel(4);while(game.phase==="move")move()');
+  assert.equal(run('player().cash'),1620);
+  assert.equal(run('game.doubles'),0);
+  assert.equal(run('player().tickets'),1);
+  run('invest()');
+  assert.equal(run('player().cash'),1520);
+  run('player().pos=19;game.phase="roll";travel(1);move()');
+  assert.equal(run('player().tickets'),1);
+  assert.equal(run('player().cash'),1670);
+});
+
+test('chance waits for a draw, settles once, and retains eight recent cards',()=>{
+  const run=match();
+  run('player().pos=5;arrive();Math.random=()=>0');
+  assert.equal(run('game.phase'),'draw');
+  assert.equal(run('player().cash'),1500);
+  run('drawChance();drawChance()');
+  assert.equal(run('player().cash'),1660);
+  assert.equal(run('game.cards.length'),1);
+  run('for(let i=0;i<9;i++){arrive();drawChance()}');
+  assert.equal(run('game.cards.length'),8);
+  assert.equal(run('game.cards[0].id'),10);
+  assert.equal(run('game.cards[7].id'),3);
+});
+test('a negative chance card can end the game',()=>{
+  const run=match();
+  run('player().cash=50;player().pos=17;arrive();Math.random=()=>.31;drawChance()');
+  assert.equal(run('player().out'),true);
+  assert.equal(run('game.phase'),'over');
+  assert.equal(run('game.cards[0].kind'),1);
+});

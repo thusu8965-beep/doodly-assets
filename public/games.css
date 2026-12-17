@@ -153,3 +153,16 @@ button:disabled { opacity:.55; cursor:wait }
   .roomLine input { padding:10px 8px }
   #start,#leave { width:100%; margin:6px 0 }
 }
+
+#account {max-width:35%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#help+#account {margin-left:0}
+#accountDialog input:not([type=checkbox]) {display:block;width:100%;margin:4px 0 12px}
+#accountDialog .primary {margin-top:16px}
+body:has(#play:not([hidden]),#lobby:not([hidden])) #account {display:none}
+@media(max-width:500px){header:has(#help) {gap:5px;padding:10px 6px;font-size:12px} header:has(#help) button {padding:6px} #account {max-width:27%}}
+
+.festivalCover {display:block;width:100%;height:100%;object-fit:cover}
+.map .festivalCover {height:auto;aspect-ratio:1.72;object-position:50% 48%}
+.map input {box-shadow:0 0 0 4px #31274daa;border-radius:50%}
+.festivalLead {text-align:center;color:#ffdc92;font-weight:600;margin:-12px 0 18px;font-size:14px}
+@media(max-width:600px){.map .festivalCover{aspect-ratio:1.14}.festivalLead{font-size:12px}}

@@ -1,0 +1,129 @@
+/* City lights */
+:root {--gold:#ffda75;--line:#a29de644;--panel:#171736}
+body,body:has(#play:not([hidden])) {
+  background:radial-gradient(ellipse at 82% 50%,#3c205588,transparent 53%),radial-gradient(ellipse at 24% 12%,#203e7088,transparent 50%),linear-gradient(165deg,#090d28,#171235 55%,#0a102b);
+  background-attachment:fixed;
+  isolation:isolate;
+}
+body:before,body:after,#fireworks {content:"";position:fixed;inset:0;pointer-events:none;z-index:-1}
+body:before {background:radial-gradient(#f8e4ab 1px,transparent 1.5px) 41px 18px/171px 229px,radial-gradient(#bbb6f799 1px,transparent 1.4px) 0 0/93px 105px,radial-gradient(#ffeca466 .7px, transparent 1.3px) 9px 13px/65px 46px}
+body:after {top:auto;height:230px;background:url('/gala-sky.svg') repeat-x center bottom/950px 230px;opacity:.72}
+header {max-width:1280px}
+header button,.gameHead button,#tools3d button {border-color:#7b83c155;background:#1e2347cc;box-shadow:inset 0 1px #ffffff0a}
+header .logo {color:#fff1c6}
+#setup {max-width:880px}
+.galaTitle {text-align:center;margin:-28px 0 12px;pointer-events:none}
+.galaTitle svg {display:block;margin:auto;filter:drop-shadow(0 0 13px #ffc14270)}
+#setup h1 {font-size:clamp(45px,6.4vw,78px);margin:-8px 0 6px;color:#ffdf83;font-weight:1000;line-height:1.2;letter-spacing:-.045em;background:linear-gradient(#fffbdc 22%,#ffe48a 46%,#ffb239 82%);background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px #a34c30) drop-shadow(0 5px 0 #502a54) drop-shadow(0 7px 16px #e9655355)}
+.galaTitle b {font-size:12px;letter-spacing:.3em;color:#ffe8aa}
+.festivalLead {color:#bcc6ef;font-weight:500;margin:4px auto 17px}
+.modes {border:1px solid #b9c6ff36;border-radius:18px;background:#0a0e2b;padding:5px;margin:12px auto 18px}
+.modes button {border:0;background:transparent;color:#c6c9f3}
+.modes [aria-pressed=true] {background:linear-gradient(110deg,#493087,#464c9c);color:#fff;box-shadow:inset 0 0 0 1px #aaa9ff69,0 4px 18px #06092170}
+#setup legend {color:#e2defb;font-size:14px}
+.map {background:#171a39;border:2px solid #525681;box-shadow:0 12px 30px #02042177;padding-bottom:13px}
+.map:has(input:checked){border-color:#ffda79;box-shadow:0 0 0 3px #ffb64622,0 8px 26px #0004;background:#322745}
+.map strong {color:#fff0bd;font-size:24px}
+.map small {color:#d0cfee}
+.map input {appearance:none;border-radius:50%;width:26px;height:26px;padding:0;box-shadow:none;border:2px solid #fff9;background:#090c26aa}
+.map input:checked {background:#ffd574;border-color:#fff3c0}
+.map input:checked:before {content:'✓';color:#3c2547;font-weight:1000;display:grid;place-items:center;line-height:22px}
+.map .festivalCover {aspect-ratio:1.85}
+.seat>input,select,#nickname,#joinCode {background:#191e40}
+.setupLine {margin:16px 0}
+.primary,#begin,#dock #action button.primary {color:#3b1b26;background:linear-gradient(#fff39a,#ffd367 40%,#ffaf38);box-shadow:inset 0 1px 0 #fff9df,0 4px #b45724,0 4px 25px #ff95182e;font-weight:800}
+#begin {border-radius:16px;font-size:18px}
+#cityName {color:#ffe4a1}
+#round {color:#76e9dd;font-weight:700;font-size:14px}
+#world,aside,.lobbyCard {background:linear-gradient(155deg,#252753,#12172f 65%) padding-box,linear-gradient(145deg,#f1c679,#7665c4 45%,#3e4b87 78%,#dc935d) border-box;border:1px solid transparent;box-shadow:0 14px 40px #03051b88}
+#scene.night {background:radial-gradient(#f9f1aeaa .8px,transparent 1.3px) 16px 42px/48px 51px,radial-gradient(ellipse at 12% 18%,#334c93,transparent 50%),radial-gradient(ellipse at 83% 85%,#723594,transparent 52%),#16173a}
+#scene.night[data-city=hn]{background:radial-gradient(#d2f9ffaa .8px,transparent 1.2px) 16px 42px/48px 51px,radial-gradient(ellipse at 18% 20%,#164478,transparent 61%),radial-gradient(ellipse at 82% 80%,#8b3e74,transparent 56%),#1c2450}
+#scene.night canvas {filter:drop-shadow(0 6px 10px #0b061ddd) drop-shadow(0 0 16px #7867ff9c)}
+#dock {background:linear-gradient(125deg,#28224c,#151937);border-top:1px solid #b598657d}
+#dock #nowAt {background:#110f30;color:#f5da9a;border:1px solid #e9bd6060;border-radius:12px;padding:10px 6px}
+#dock #action h3 {color:#fff4d8}
+#dock #action button {border-radius:12px}
+#hunt {background:radial-gradient(ellipse at 100% 0,#a9586355,transparent 75%),linear-gradient(125deg,#49305a,#262344);border-color:#f5b76480}
+#prizes button {color:#fff1cd;border-color:#e4b9784f;background:#291d3d9e}
+#players .player.active {background:linear-gradient(120deg,#f6ba5330,#39376d33);box-shadow:inset 3px 0 var(--color)}
+.player.active .avatar {box-shadow:0 0 15px color-mix(in srgb,var(--color) 35%,transparent)}
+#portfolio button {background:#282c51}
+#portfolio button.complete {background:#116257}
+#play aside h3 {color:#ffedc6}
+#play aside {scrollbar-color:#53578e transparent}
+#play aside button:hover,#tools3d button:hover {background-color:#394175}
+/* Dice spotlight */
+.dicePair {background:radial-gradient(ellipse,#100b2aee 4%,#131137ab 35%,transparent 69%);gap:3.8cqw;isolation:isolate}
+.dicePair:before,.dicePair:after {content:"";position:absolute;z-index:-1;border-radius:50%;width:51%;aspect-ratio:1;border:1px solid #ffe3a08c;box-shadow:inset 0 0 2cqw #ffcf504a,0 0 3cqw #ff8b3144;animation:haloEnter .6s ease-out both}
+.dicePair:after {width:47%;border:2px dashed #f6cca655;box-shadow:none;animation:haloEnter .88s ease-out both}
+.dicePair .dieFace {grid-template:repeat(3,1fr)/repeat(3,1fr);padding:11%;gap:7%;background:linear-gradient(140deg,#fffef6,#fff6cc 66%,#ffce63);box-shadow:inset 0 0 0 2px #f2b443,inset 0 -4px 6px #a2552a4d;border-radius:18%}
+.dicePair div+div .dieFace {background:linear-gradient(140deg,#7357eb,#352373 65%,#1f164a);box-shadow:inset 0 0 0 2px #dab679,inset 0 -4px 6px #17073a8a}
+.dieFace i {display:block;place-self:center;width:90%;aspect-ratio:1;border-radius:50%;background:#261943;box-shadow:inset 0 2px 3px #0c072c,0 1px 1px #fff}
+.dicePair div+div i {background:#ffec9c;box-shadow:inset 0 2px 2px #dc8a24,0 0 5px #ffb1368c}
+.diceTotal {position:absolute;top:calc(50% + var(--half) + 2.8cqw);border-radius:99px;background:#160f32;border:1px solid #ffe697;color:#fff1be;font-size:clamp(14px,3.2cqw,27px);padding:3px 20px;box-shadow:0 4px 18px #0006;animation:scoreIn .23s .86s both}
+@keyframes haloEnter {from{opacity:0;transform:rotate(-45deg) scale(.4)}to{opacity:1;transform:rotate(20deg) scale(1)}}
+@keyframes scoreIn {from{opacity:0;transform:scale(.68) translateY(-10px)}to{opacity:1;transform:scale(1)}}
+/* Collector cards */
+#chanceDialog {width:min(404px,98vw)}
+#chanceDialog::backdrop {background:radial-gradient(ellipse at center,#35235791,#060921e8 75%);backdrop-filter:blur(6px)}
+#cardLabel {color:#fff2c7;letter-spacing:.02em}
+#deck {width:min(308px,74vw,44dvh);aspect-ratio:.72;filter:drop-shadow(0 0 22px #fbaf3b55)}
+.cardBack {background:radial-gradient(ellipse at center,#2e2166 0 26%,transparent 27%),repeating-conic-gradient(#f9cd660d 0 6deg,transparent 6deg 12deg),linear-gradient(160deg,#6132a0,#24205f 45%,#123568);color:#ffe19a}
+.cardBack strong {font:900 42cqw/1.1 Georgia,serif;position:relative;text-shadow:0 5px 0 #b47245,0 0 15px #fdb93066}
+.cardBack strong:before,.cardBack strong:after {content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);width:51cqw;height:51cqw;border:1px solid #ffe79e;box-shadow:0 0 0 4px #ffe79e36,0 0 19px #febe5666}
+.cardBack strong:after {border-radius:50%;width:54cqw;height:54cqw;box-shadow:none;border:2px dotted #ffeb9d99}
+.cardFace,.loss .cardFace {background:linear-gradient(165deg,#1e3263,#151535 70%);color:#ffeaac}
+.loss .cardFace {background:linear-gradient(165deg,#50365d,#21122d 75%)}
+.cardFace small {color:#ffda7f;font-size:4.2cqw}
+#cardArt {width:100%;line-height:0;filter:none}
+#cardArt svg {width:100%;display:block;border-radius:10px;border:1px solid #e3bd6b}
+#cardTitle {font-size:8cqw;color:#ffe7a3}
+#cardStory {color:#e1e5ff;font-size:5cqw}
+#cardAmount {font-size:8cqw;padding:0 8cqw;background:linear-gradient(135deg,#96fff2,#49d6ba);color:#073536}
+.loss #cardAmount {color:#50162b;background:linear-gradient(135deg,#ffc09b,#ff7d81)}
+#deck.shown .cardFace:after {pointer-events:none}
+#closeCard {background:#201c41}
+@media(max-width:740px){
+  .galaTitle {margin:4px 0 12px}
+  .galaTitle svg {width:60px}
+  .galaTitle b {font-size:10px}
+  .festivalLead {font-size:12px}
+  .map .festivalCover {aspect-ratio:1.14}
+  .map strong {font-size:20px}
+  .map input {width:22px;height:22px}
+  .map input:checked:before {line-height:18px}
+  #round {font-size:11px}
+}
+@media(max-width:420px){
+  #tools3d button {font-size:11px;padding:5px 6px}
+  #dock #action button {font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.dicePair:before,.dicePair:after,.diceTotal{animation:none}}
+#ceremony {isolation:isolate;position:fixed;text-align:center;padding:20px 25px 28px;border:2px solid #ffdc7d;background:radial-gradient(ellipse at 50% 20%,#764577,#29224f 43%,#0d142d 96%);box-shadow:inset 0 0 0 6px #100d30,inset 0 0 0 7px #ab8150,0 0 80px #ffb64847;max-height:94dvh;overflow-x:hidden}
+#ceremony::backdrop {background:#0b0a24bf;backdrop-filter:blur(6px)}
+.cup {position:relative;display:grid;place-items:center}
+.cup:before {content:"";width:145%;aspect-ratio:1;position:absolute;z-index:-1;background:repeating-conic-gradient(#ffc85733 0 5deg,transparent 5deg 14deg);mask-image:radial-gradient(#000,transparent 64%)}
+.cup svg {width:min(210px,26vh);filter:drop-shadow(0 0 22px #ffbe416b)}
+#awardTitle {display:block;color:#ffd787;letter-spacing:.12em;font-size:13px;margin-top:10px}
+#winnerName {color:#fff4c0;overflow-wrap:anywhere;font-size:clamp(26px,5vw,42px)}
+#scores {display:grid;gap:5px;margin:15px 0 22px}
+.scoreLine {display:flex;align-items:center;gap:9px;border-radius:12px;padding:8px 10px;background:#ffffff0e;text-align:left;overflow-wrap:anywhere}
+.scoreLine:first-child {background:#ffcc5230;color:#ffe293}
+.scoreLine img {width:34px;height:34px}
+.scoreLine span {margin-left:auto;white-space:nowrap}
+.confetti {position:absolute;top:-10px;width:6px;height:10px;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){#ceremony[open] .cup svg{animation:win .82s cubic-bezier(.19,1.42,.4,1) both}}
+@keyframes win{from{transform:scale(.1) rotate(-30deg);opacity:0}to{transform:scale(1);opacity:1}}
+
+@media(min-width:931px) and (max-height:850px) {
+  body:has(#play:not([hidden])) header {padding-block:3px}
+  #play:has(#world:not([hidden])) #scene {height:clamp(480px,calc(100dvh - 198px),690px);aspect-ratio:auto}
+  #play:has(#world:not([hidden])) #dock {min-height:69px}
+  .galaTitle svg {width:54px}
+  #setup h1 {font-size:52px}
+  .map .festivalCover {aspect-ratio:2.35}
+  .modes {margin-bottom:10px}
+  .seat {margin-bottom:6px}
+  .setupLine {margin:10px 0}
+  .seat>input,.setupLine select {padding-block:6px}
+}

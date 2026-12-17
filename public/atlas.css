@@ -1,0 +1,219 @@
+body:has(#play:not([hidden])) {background:radial-gradient(ellipse at 40% 25%,#344066,#191832 70%);}
+body:has(#play:not([hidden])) header {padding-block:6px}
+#play {max-width:min(1450px,max(1050px,calc(100dvh + 245px)))}
+.gameHead {margin:0 0 8px}
+.gameHead button {padding:6px 12px;font-size:14px}
+#back {margin-left:0}
+#frame {min-width:0;overflow:auto;border-radius:18px;box-shadow:0 12px 36px #080d25aa}
+#frame.big {max-height:78dvh}
+#frame.big #board {min-width:max(960px,135%)}
+#board {grid-template:repeat(11,minmax(0,1fr))/repeat(11,minmax(0,1fr));background:#14203b;gap:clamp(2px,.29vw,5px);padding:6px;border:2px solid #57698f}
+.middle {grid-area:2/2/11/11;position:relative;background:linear-gradient(150deg,#27365c,#161b38);border:1px solid #6e7794}
+#view {flex:1;min-height:0;position:relative;background:#abe1a4;overflow:hidden}
+#view svg {width:100%;height:100%;position:absolute;inset:0}
+#nowAt {align-self:center;padding:.28em 1.2em;border-radius:30px;background:#415581;border:2px solid #8197bd;color:#fff;font-size:clamp(12px,2cqw,19px);margin-top:-1.1em;position:relative}
+#action {padding:1cqw 2cqw 2.4cqw;min-height:26cqw;display:flex;flex-wrap:wrap;align-content:center;justify-content:center}
+#action h3,#action p,#action small {width:100%}
+#action h3 {line-height:1.3}
+#action i {font:1.35em/1 'Segoe UI Symbol',sans-serif;vertical-align:middle;margin-right:.15em;color:var(--gold)}
+#action small {margin-bottom:.4em;color:#84edce}
+#action button {padding:.55em 1.35em}
+#action p {margin:.28em 0 .45em}
+#board .tile {border:0;border-radius:1cqw;background:linear-gradient(#fffdf3,#ffedcf);color:#252440;box-shadow:inset 0 -.37cqw #dfbb90;font-size:1.46cqw;padding:.25cqw;line-height:1.08;gap:.15cqw;letter-spacing:-.025em}
+#board .tile:hover {transform:translateY(-2px);filter:brightness(1.04)}
+.tile b {font-size:1.12cqw;line-height:1.45;position:absolute;inset:0 0 auto;color:white;border-radius:.9cqw .9cqw 0 0;background:var(--band);text-shadow:0 1px 2px #0007}
+#board .tile span {margin-top:1.4cqw}
+#board .tile small {color:#78441e;font-weight:800;margin:0;font-size:1.35cqw}
+#board .tile.special,#board .tile.station {background:#d1edff;box-shadow:inset 0 -.37cqw #8fb5dc}
+#board .tile.special b,#board .tile.station b {position:static;background:transparent;color:#27567b;font-size:2.3cqw;line-height:1.1;text-shadow:none}
+#board .tile:is(.station,.special) span {margin:0}
+#board .tile.corner {background:#ffcf60;box-shadow:inset 0 -.37cqw #e88a48}
+#board .tile.corner b {color:#8e3930}
+#board .tile.owned:before {content:'';position:absolute;top:-.25cqw;right:-.2cqw;width:1.7cqw;height:1.7cqw;border:.22cqw solid #1c1839;border-radius:50%;background:var(--owner)}
+#board .tile.here {outline:.45cqw solid #fff;outline-offset:.12cqw;box-shadow:0 0 1.5cqw #fff9;z-index:3;background:#ffdb76}
+#board .tokens {bottom:-1cqw}
+#board .tokens img {width:43%;margin:0 -9%;box-shadow:0 .24cqw .5cqw #0006}
+#board .tile:has(.avatar) small {visibility:hidden}
+#board .tile:has(.avatar) {padding-bottom:.85cqw}
+#detail p {white-space:pre-line;overflow-wrap:anywhere}
+#log:empty:before {content:'Các giao dịch sẽ xuất hiện tại đây.'}
+aside {background:#202340}
+@media(max-width:930px),(max-height:580px) {
+  #play {max-width:780px;padding-inline:7px}
+  .layout {grid-template-columns:1fr;gap:12px}
+  #players {display:grid;grid-template-columns:1fr 1fr}
+}
+@media(max-width:640px) {
+  #board {padding:3px;gap:2px}
+  .gameHead {gap:6px}
+  .gameHead h2 {font-size:19px}
+  .gameHead span,.gameHead button {font-size:12px;padding:6px}
+  #frame:not(.big) .tile span {display:none}
+  #frame:not(.big) .tile b {font-size:2.4cqw;line-height:1.18}
+  #frame:not(.big) .tile small {font-size:2.45cqw}
+  #frame:not(.big) .tile.lot small {margin-top:2.5cqw}
+  #frame:not(.big) .tile:is(.station,.special) b {font-size:3cqw}
+  #frame:not(.big) .tokens img {border-width:1px}
+  #action {padding-bottom:3cqw}
+  #action button {padding:6px 9px}
+  #action p {font-size:12px}
+  #players .player {flex-wrap:wrap}
+  #players .player small {font-size:11px}
+  #nowAt {font-size:11px}
+  #frame:not(.big) #action {max-height:52cqw}
+}
+
+#portfolioTitle {font-size:16px;overflow-wrap:anywhere;margin-top:16px}
+#portfolio {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:16px}
+#portfolio button {border:0;border-left:5px solid var(--band);border-radius:7px;background:#343755;display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px;padding:7px}
+#portfolio button:last-child {grid-column:1/-1}
+#portfolio span {color:#c6cee7}
+#portfolio .complete {background:#206354}
+#log {max-height:17vh}
+@media(max-width:640px){
+  #frame:not(.big) #board .tile small {font-size:0}
+  #frame:not(.big) #board .tile small:after {content:attr(data-short);font-size:2.45cqw}
+  #frame:not(.big) #board .tile.owned:before {width:2.4cqw;height:2.4cqw;z-index:1}
+  #frame:not(.big) #board .tokens {bottom:0}
+  #players .player {align-content:center;gap:4px}
+  #players .player img {width:26px;height:26px}
+  #players .player>div {flex:1}
+  #portfolio {grid-template-columns:repeat(3,1fr)}
+  #portfolio button:last-child {grid-column:auto}
+  #portfolio button {padding:6px 4px;font-size:11px}
+}
+#tools3d {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#tools3d button {font-size:14px;padding:6px 13px}
+#world {min-width:0;border:1px solid #6677aa;border-radius:22px;background:#192240;overflow:hidden;container-type:inline-size}
+#scene {width:100%;aspect-ratio:1.12;touch-action:none;cursor:grab;background:radial-gradient(ellipse at 50% 38%,#70bdd8,#3a6890 69%,#284369)}
+#scene.night {background:radial-gradient(ellipse at 50% 45%,#444689,#101839)}
+#scene:active {cursor:grabbing}
+#scene canvas {width:100%;height:100%}
+#dock {display:flex;align-items:center;gap:10px;background:linear-gradient(120deg,#293456,#1c2141);padding:12px}
+#dock #action {font-size:clamp(14px,2.2cqw,18px);min-height:0;padding:0;align-items:center;flex:1;justify-content:center}
+#dock #action h3,#dock #action p {width:auto;margin:0 8px}
+#dock #action i {font-size:1.65em}
+#dock #nowAt {margin:0;max-width:30%;font-size:14px;text-align:center}
+#dock #action button {padding:.5em 1em}
+@media(max-width:650px){
+  #tools3d {gap:3px;justify-content:center}
+  #tools3d button {font-size:12px;padding:6px 7px}
+  #dock {flex-direction:column;gap:6px;padding:8px 4px 14px}
+  #dock #nowAt {max-width:none;font-size:12px;margin-top:-19px}
+  #dock #action p {width:100%;margin-bottom:4px}
+}
+
+#scene {position:relative;overflow:hidden}
+.dicePair {position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4cqw;perspective:650px;pointer-events:none;--half:4.6cqw}
+.dicePair div {position:relative;width:9.2cqw;height:9.2cqw;transform-style:preserve-3d;animation:dieRoll .72s cubic-bezier(.25,.7,.25,1) both}
+.dicePair div+div {animation-duration:.8s}
+.dicePair span {position:absolute;display:grid;place-items:center;inset:0;border-radius:13%;background:ivory;color:#222451;font:9cqw/1 'Segoe UI Symbol',sans-serif;box-shadow:inset 0 0 0 .3cqw #efbb81;backface-visibility:hidden}
+.cashDelta {position:absolute;left:50%;background:#1b203bee;padding:5px 12px;border-radius:12px;pointer-events:none;animation:income 1.4s ease-out both;max-width:90%;overflow-wrap:anywhere}
+@keyframes income {from{transform:translate(-50%,10px)}65%{opacity:1}to{transform:translate(-50%,-38px);opacity:0}}
+@keyframes dieRoll {from{transform:translateY(-12cqw) rotateX(-490deg) rotateY(540deg)}75%{transform:translateY(2cqw) rotateX(15deg) rotateY(-22deg)}to{transform:rotateX(-10deg) rotateY(9deg)}}
+@media(min-width:931px) {
+  #play:has(#world:not([hidden])) {max-width:min(1450px,max(955px,calc(154dvh - 340px)))}
+}
+
+#rank {float:right;font-size:13px;padding:5px 9px}
+#players {clear:both}
+#dock #action {min-width:0}
+#dock #action p,#dock #action h3 {max-width:100%;overflow-wrap:anywhere}
+
+/* City festival */
+#scene[data-city=sg]:not(.night) {background:radial-gradient(ellipse at 22% 5%,#ffedb2,#ffab85 34%,#ba799a 66%,#634d93)}
+#scene[data-city=hn]:not(.night) {background:radial-gradient(ellipse at 74% 0%,#fffbc2,#a2edda 34%,#5dbaca 63%,#27608d)}
+#scene.night {background:radial-gradient(#a7d5ff88 1px,transparent 1.5px) 12px 19px/57px 77px,radial-gradient(ellipse at 50% 45%,#544391,#101839)}
+#scene:before,#scene:after {content:'';position:absolute;width:19%;height:6%;border-radius:60%;background:#fff6;box-shadow:5cqw -1.2cqw 0 -.45cqw #fff6,-4cqw -.9cqw 0 -.8cqw #fff7;left:-7%;top:8%;transform:rotate(-10deg)}
+#scene:after {left:89%;top:84%}
+#scene.night:before,#scene.night:after {display:none}
+#scene canvas {position:relative;filter:drop-shadow(0 1.3cqw 1.25cqw #23154366)}
+#tools3d button {background:#ffffff0c;border-radius:16px;font-weight:600}
+#hunt {margin-top:14px;padding:12px;background:linear-gradient(122deg,#53385a,#343252);border:1px solid #e5a36966;border-radius:16px}
+#hunt strong {display:flex;justify-content:space-between;color:#ffda76}
+#hunt em {font-style:normal}
+#hunt small {color:#dfd6fa;font-size:12px}
+#prizes {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0}
+#prizes button {padding:5px 3px;font-size:12px;border-radius:7px;background:#211e3b99}
+#routes {display:grid;gap:8px;margin-bottom:16px}
+#routes button {display:flex;align-items:center;gap:6px;justify-content:space-between;text-align:left;padding:12px}
+#routes button span {font-size:13px;font-weight:500;text-align:right}
+#routes button.prize {background:#604354;border-color:#ffc24d;color:#ffdc84}
+#board .tile.prize {background:#ffdb69;box-shadow:inset 0 0 0 .32cqw #ffb330}
+#board .tile.prize b:before {content:'★ '}
+#dock #action button:not(.primary),#action button:not(.primary) {border-color:#70ecd4;color:#96ffeb;background:#16434a}
+#dock #action button {margin:5px 4px}
+#dock #action p {font-size:14px}
+#play:has(#world:not([hidden])) #log {max-height:13vh}
+@media(min-width:931px) {
+ #play:has(#world:not([hidden])) .layout {grid-template-columns:minmax(0,1fr) minmax(275px,28%)}
+ #play:has(#world:not([hidden])) aside {max-height:calc(100dvh - 175px);min-height:510px;overflow:auto;scrollbar-width:thin}
+ #play:has(#world:not([hidden])) #dock {display:grid;grid-template-columns:auto 1fr}
+}
+@media(max-width:650px){
+ #dock #action p {font-size:12px}
+ #prizes {grid-template-columns:repeat(4,1fr)}
+ #prizes button {font-size:11px}
+ #scene {aspect-ratio:1.06}
+}
+
+#dock #nowAt {max-width:155px;min-width:94px;line-height:1.25}
+@media(min-width:931px){
+  #play:has(#world:not([hidden])) {position:relative;max-width:min(1480px,max(950px,calc(155dvh - 365px)))}
+  #play:has(#world:not([hidden])) #tools3d {position:absolute;top:8px;right:220px;gap:5px}
+  #play:has(#world:not([hidden])) #tools3d button {font-size:13px;padding:5px 10px}
+  #play:has(#world:not([hidden])) #dock {grid-template-columns:124px 1fr;padding:8px}
+  #dock #action {display:grid;grid-template-columns:minmax(130px,1fr) auto auto;grid-template-rows:auto auto}
+  #dock #action h3,#dock #action p {grid-column:1;text-align:left}
+  #dock #action button {grid-row:1/3;grid-column:2;font-size:14px;padding:.7em}
+  #dock #action button+button {grid-column:3}
+  #dock #action small {grid-column:1}
+}
+@media(max-width:930px){#dock #nowAt {max-width:100%}}
+
+.spark {position:absolute;left:50%;top:46%;pointer-events:none;font-size:clamp(16px,3.2cqw,30px);filter:drop-shadow(0 0 4px #ffaf2e)}
+#scene:after {z-index:0;pointer-events:none}
+#scene canvas {z-index:1}
+#scene .cashDelta,#scene .spark,#scene .dicePair {z-index:2}
+#scene .cashDelta {white-space:nowrap}
+#world {isolation:isolate}
+
+/* Turn animation and chance deck */
+.middle {position:relative}
+.dicePair {z-index:5;background:radial-gradient(ellipse,#15123185,transparent 60%);--half:clamp(25px,5.5cqw,55px)}
+.dicePair div {width:calc(2 * var(--half));height:calc(2 * var(--half));animation-duration:.81s}
+.dicePair div+div {animation-duration:.88s}
+.dicePair span {font-size:calc(2 * var(--half));box-shadow:inset 0 0 0 2px #edbe72}
+#cardHistory {width:100%;font-size:14px;color:#ffe4a1;border-color:#ffca6577;margin-bottom:6px}
+#chanceDialog {background:transparent;border:0;box-shadow:none;width:min(360px,97vw);padding:14px 24px 24px;text-align:center;overflow:auto}
+#chanceDialog::backdrop {background:#0e1027d9;backdrop-filter:blur(5px)}
+#cardLabel {font-weight:700;text-shadow:0 2px 8px #000;margin-bottom:16px;overflow-wrap:anywhere}
+#deck {position:relative;perspective:1100px;width:min(270px,66vw,44dvh);aspect-ratio: .738;margin:0 auto 22px;container-type:inline-size}
+#deck.stack:before,#deck.stack:after {content:'';position:absolute;inset:0;border:3px solid #f5c974;background:#503593;border-radius:20px;transform:rotate(-7deg)}
+#deck.stack:after {transform:rotate(6deg);background:#8761c7}
+#flip {position:absolute;inset:0;transform-style:preserve-3d;z-index:1;transform:rotateY(0)}
+#deck.shown #flip {transform:rotateY(180deg);transition:transform .88s cubic-bezier(.2,.74,.2,1)}
+#deck.stack #flip {animation:deckIn .44s ease-out both}
+.cardBack,.cardFace {position:absolute;inset:0;border:3px solid #ffe09c;border-radius:20px;overflow:hidden;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;box-shadow:0 10px 30px #0005,inset 0 0 0 5px #37206c,inset 0 0 0 7px #ffd680}
+.cardBack {color:#ffe29a;background:repeating-conic-gradient(from 12deg,#ffffff0d 0deg 9deg,transparent 9deg 18deg),radial-gradient(#9952ce,#392779);letter-spacing:.15em}
+.cardBack strong {font-size:47cqw;line-height:1.1;text-shadow:0 6px #af573b}
+.cardBack b {font-size:8cqw}
+.cardFace {transform:rotateY(180deg);color:#242046;background:radial-gradient(circle at 50% 34%,#fff9e0 4%,#ffe59c 58%,#ffb647);padding:6cqw}
+.loss .cardFace {background:radial-gradient(circle at 50% 34%,#fffade,#ffc2ab 60%,#fd856c)}
+.cardFace small {font-size:4.5cqw;letter-spacing:.09em;font-weight:800}
+#cardTitle {font-size:9cqw;line-height:1.1}
+#cardStory {margin:0;color:#48324d;font-size:5.4cqw;line-height:1.4}
+#cardArt {font-size:30cqw;line-height:1.2;filter:drop-shadow(0 6px 3px #7b3f2233)}
+#cardAmount {background:#115f56;color:white;font-size:9cqw;line-height:1.4;border-radius:30px;padding:0 8cqw}
+.loss #cardAmount {background:#a33142}
+#cardNav {display:flex;gap:8px}
+#closeCard {margin-top:10px}
+#cardNav button {font-size:14px}
+#cardNav button:disabled {cursor:default}
+#deck.shown .cardFace:after {content:'';position:absolute;inset:-60%;background:linear-gradient(115deg,transparent 43%,#ffffffaa 50%,transparent 57%);animation:cardGleam 1s .45s both;pointer-events:none}
+@keyframes deckIn {from {transform:translateY(32px) rotate(-12deg);opacity:0}}
+@keyframes cardGleam {from{transform:translateX(-75%)}to{transform:translateX(75%)}}
+@media(prefers-reduced-motion:reduce){
+  #deck.shown #flip {transition:none}
+  #deck.stack #flip,#deck.shown .cardFace:after {animation:none}
+}
