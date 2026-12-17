@@ -118,17 +118,22 @@ async function sendAction(op,args={},code=onlineRoom?.code) {
   if(pendingSync && op!=='sync') {
     const revision=onlineRoom?.revision;
     await pendingSync;
-    if(!onlineRoom || revision!==onlineRoom.revision) return;
+    if(!onlineRoom || code!==onlineRoom.code) return;
+    if(op!=='leave' && revision!==onlineRoom.revision){
+      showNetwork('Phòng vừa thay đổi. Hãy kiểm tra lượt và thử lại.');
+      return;
+    }
   }
   if(busy || !credential) return;
   busy=true;
   clearTimeout(polling);
   if(op!=='sync' || !onlineRoom) lockButtons(true);
   let delay=1700;
+  // A sync finishes only after rendering and releasing the action lock.
+  let finishSync;
+  if(op==='sync') pendingSync=new Promise(resolve=>{finishSync=resolve;});
   try {
-    const request=requestRoom(op,code||'',{...args,revision:onlineRoom?.revision});
-    if(op==='sync') pendingSync=request.catch(()=>null);
-    const result=await request;
+    const result=await requestRoom(op,code||'',{...args,revision:onlineRoom?.revision});
     showNetwork('');
     if(op==='leave') returnToSetup();
     else await applyRoom(result);
@@ -146,6 +151,7 @@ async function sendAction(op,args={},code=onlineRoom?.code) {
   } finally {
     pendingSync=null;
     busy=false;
+    finishSync?.();
     lockButtons(false);
     scheduleSync(delay);
   }
