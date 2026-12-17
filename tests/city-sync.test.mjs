@@ -11,7 +11,7 @@ function room(change=false) {
   const sync=new Promise(resolve=>{finish=resolve;});
   const context=vm.createContext({
     onlineRoom:{revision:12,code:'12345678'},busy:false,pendingSync:null,credential:'test',
-    clearTimeout,polling:null,scheduleSync(){},lockButtons(){},returnToSetup(){},
+    chatSeq:0,clearTimeout,polling:null,scheduleSync(){},lockButtons(){},returnToSetup(){},
     showNetwork(message){if(message)notices.push(message);},
     requestRoom(op){calls.push(op);return op==='sync'?sync:Promise.resolve({});},
     async applyRoom(){if(change)context.onlineRoom.revision++;}
@@ -19,7 +19,7 @@ function room(change=false) {
   vm.runInContext(send,context);
   return {send:context.sendAction,calls,finish,notices};
 }
-for(const op of ['travel','draw','roll','buy','leave']){
+for(const op of ['travel','draw','roll','buy','build','sell','leave']){
   test('queue '+op+' until sync releases the lock',async()=>{
     const r=room();
     const sync=r.send('sync');

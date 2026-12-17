@@ -64,3 +64,24 @@ body:has(#play:not([hidden]) #world:not([hidden])){
 }
 @media(max-width:759px){#balances{top:136px}}
 @media(max-height:560px){#balances{display:none}}
+
+.propertyCard{background:#111330aa;padding:13px;border-radius:16px;border:1px solid #615b94}
+.levels{display:flex;gap:5px}
+.levels span{flex:1;text-align:center;padding:4px;background:#31315a;border-radius:7px;font-size:12px}
+.levels .filled{background:#167666;color:#caffef}
+.levels .filled:last-child{background:#ffbd50;color:#401b16}
+.propertyCard .bankRow{padding-bottom:0;flex-wrap:wrap}
+.propertyCard button{padding:9px;font-size:13px}
+#roomChat{position:fixed;right:12px;top:80px;width:min(332px,94vw);max-height:75dvh;z-index:32;background:#151634fa;padding:14px;border:1px solid #8277cc;border-radius:20px;color:white;box-shadow:0 12px 48px #0007}
+#roomChat:not([hidden]){display:grid;gap:8px;grid-template-rows:auto minmax(0,1fr) auto auto}
+#roomChat>div:first-child,#chatForm{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#chatList{height:min(32dvh,280px);overflow:auto;overflow-wrap:anywhere;background:#090c26;border-radius:12px;padding:10px;text-align:left}
+#chatList p{font-size:14px;line-height:1.5;margin:4px 0 10px;color:#ecebff}
+#chatText{min-width:0;flex:1;background:#262b52;color:white;padding:10px;border-radius:11px;border:1px solid #655f94;font-size:16px}
+#chatClose{padding:5px 11px}
+#unread:not(:empty){background:#ff616b;color:white;border-radius:10px;padding:1px 4px}
+#finance{flex-wrap:wrap}
+@media(max-width:980px){#roomChat{top:18dvh}}
+@media(max-width:430px){
+ body:has(#play:not([hidden]) #world:not([hidden])) #play #finance button{font-size:clamp(9px,2.7vw,11px);padding:7px 4px}
+}

@@ -12,7 +12,14 @@ function tradeOK(m){
 function marketAction(op,args={}){
   if(onlineRoom)return sendAction(op,args);
   const m=game.market,p=player(),seat=game.turn;
-  if(op==='auction'&&game.phase==='offer'&&land().owner===null){
+  if(['build','sell'].includes(op)){
+    const t=game.tiles[args.lot],up=op==='build';
+    if(!['roll','end'].includes(game.phase)||!t||t.owner!==seat||!capacity(t)||
+        (up?(t.shops>=5||p.cash<t.price/2):!t.shops))return;
+    t.shops+=up?1:-1;
+    p.cash+=up?-t.price/2:t.price/4;
+    record(lotLabel(t)+' · '+(up?'−'+t.price/2:'+'+t.price/4)+' xu');
+  }else if(op==='auction'&&game.phase==='offer'&&land().owner===null){
     game.market={actor:seat,high:0,leader:null,passed:[],lot:p.pos};
     game.phase='auction';
     record('Mở đấu giá · '+land().name);
@@ -39,7 +46,7 @@ function marketAction(op,args={}){
     }else m.actor=nextSeat;
   }else if(['roll','end','offer'].includes(game.phase)&&['pledge','redeem'].includes(op)){
     const t=game.tiles[args.lot];
-    if(!t||t.owner!==seat||!!t.pledged!==(op==='redeem'))return;
+    if(!t||t.shops||t.owner!==seat||!!t.pledged!==(op==='redeem'))return;
     const delta=t.pledged?-settlement(t):t.price/2;
     if(p.cash+delta<0)return;
     t.pledged=!t.pledged;p.cash+=delta;
@@ -73,7 +80,7 @@ function marketBot(){
 }
 
 function lotLabel(t){
-  return t.name+(t.shops?' · '+t.shops+' quán':'');
+  return t.name+(t.shops===5?' · Khách sạn':t.shops?' · '+t.shops+' nhà':'');
 }
 function marketButton(label,fn,primary=false){
   const b=element('button',label,primary?'primary':'');
@@ -109,7 +116,8 @@ function bank(){
       body.replaceChildren(element('h3',t.name),element('p',t.pledged?'Trả '+settlement(t)+' xu để chuộc tài sản và thu tiền thuê trở lại.':'Nhận '+t.price/2+' xu. Bạn cần '+settlement(t)+' xu để chuộc lại tài sản.'),
         marketButton('Xác nhận',()=>marketSubmit(op,{lot:i}),true),marketButton('Quay lại',bank));
     });
-    btn.disabled=t.pledged&&game.players[seat].cash<settlement(t);
+    if(t.shops)btn.textContent='Cần bán nhà';
+    btn.disabled=t.shops>0||t.pledged&&game.players[seat].cash<settlement(t);
     row.append(detail,btn);body.append(row);
   }
 }
@@ -176,7 +184,7 @@ function showDeal(){
       amount.oninput();
     }
   }else{
-    body.append(element('p',tradeText(m),'terms'),element('small','Đất và toàn bộ quán trên đó sẽ đổi chủ ngay khi chấp nhận.'));
+    body.append(element('p',tradeText(m),'terms'),element('small','Đất và công trình trên đó sẽ đổi chủ ngay khi chấp nhận.'));
     if(mine)body.append(marketButton('Chấp nhận',()=>marketSubmit('accept'),true),marketButton('Từ chối',()=>marketSubmit('reject')));
     else if(onlineRoom?.me===game.turn)body.append(marketButton('Rút đề nghị',()=>marketSubmit('cancel')));
   }
@@ -184,9 +192,14 @@ function showDeal(){
   if(onlineRoom?.expired)body.append(marketButton('Xử lý quá giờ',()=>marketSubmit('skip')));
 }
 function marketControls(){
+  const sender=onlineRoom?.me??marketActor();
+  $('chatTitle').textContent='Chat · '+game.players[sender].name;
+  $('chatText').disabled=game.phase==='over'||(!onlineRoom&&game.players[sender].bot);
+  $('chatText').placeholder=game.phase==='over'?'Ván đã kết thúc':$('chatText').disabled?'Đang chờ máy…':'Nhắn trong ván…';
   const mine=onlineRoom?onlineRoom.me===game.turn:!player().bot;
   $('bank').disabled=!mine||!['roll','end','offer'].includes(game.phase);
   $('trade').disabled=!mine||!['roll','end'].includes(game.phase);
+  $('buildings').disabled=$('trade').disabled;
   if(!game.market){
     if($('marketDialog').open&&$('marketDialog').dataset.live)$('marketDialog').close();
     delete $('marketDialog').dataset.live;
@@ -206,7 +219,7 @@ function marketControls(){
 }
 function offerControls(){
   const empty=land().owner===null;
-  const label=empty?(land().group===8?'Mua tuyến':'Mua đất'):'Xây quán';
+  const label=empty?(land().group===8?'Mua tuyến':'Mua đất'):land().shops===4?'Lên khách sạn':'Xây nhà';
   action(label+' · '+cost(),onlineRoom?()=>sendAction('buy'):invest);
   $('action').lastChild.disabled=player().cash<cost();
   $('action').lastChild.dataset.unaffordable=String(player().cash<cost());
@@ -219,4 +232,3 @@ $('sideToggle').onclick=()=>{
   $('sideToggle').setAttribute('aria-expanded',String(open));
 };
 $('panelClose').onclick=()=>$('sideToggle').click();
-

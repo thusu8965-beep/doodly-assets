@@ -75,12 +75,12 @@ function land() {return game.tiles[player().pos];}
 function owned(t) {
   return t.owner===null?0:game.tiles.filter(x=>x.group===t.group && x.owner===t.owner && !x.pledged).length;
 }
-function rent(t) {
+function rent(t,level=t.shops) {
   if(t.pledged)return 0;
   if(t.group===8) return 30 * 2**Math.max(0,owned(t)-1);
-  return t.price/5 * ((owned(t)===3?2:1)+2*t.shops);
+  return t.price/5 * ((owned(t)===3?2:1)+(level===5?14:2*level));
 }
-function capacity(t) {return t.pledged||t.group===8?0:owned(t)===3?3:1;}
+function capacity(t) {return t.pledged||t.group===8?0:5;}
 function assets(i) {
   return game.tiles.filter(t=>t.owner===i).reduce((sum,t)=>sum+t.price*(1+t.shops/2)-(t.pledged?t.price*11/20:0),game.players[i].cash);
 }
@@ -92,6 +92,13 @@ function record(message) {
 function pay(amount, owner) {
   const p = player();
   const lots=game.tiles.filter(t=>t.owner===game.turn&&!t.pledged).sort((a,b)=>a.price-b.price);
+  for(const t of lots){
+    while(t.shops>0&&p.cash<amount){
+      t.shops--;p.cash+=t.price/4;
+      game.log.unshift('Tự bán một cấp tại '+t.name+' · +'+t.price/4+' xu');
+      game.log.length=Math.min(8,game.log.length);
+    }
+  }
   for(const t of lots){
     if(p.cash>=amount)break;
     t.pledged=true;p.cash+=t.price/2;
@@ -225,9 +232,10 @@ function invest() {
   const t=land(), price=cost();
   if(t.pledged||player().cash<price||game.phase!=='offer')return;
   if(t.owner===null) t.owner=game.turn;
-  else t.shops++;
+  else if(t.owner===game.turn&&t.shops<capacity(t))t.shops++;
+  else return;
   player().cash-=price;
-  record((t.shops?'Xây cửa hàng tại ':'Mua ')+t.name+' · −'+price+' xu');
+  record((t.shops===5?'Xây khách sạn tại ':t.shops?'Xây nhà tại ':'Mua ')+t.name+' · −'+price+' xu');
   game.phase='end';
   render();
 }
@@ -259,8 +267,8 @@ function describe(t,i) {
     7:'Nộp thuế đất 100 xu.',27:'Đóng phí đô thị 100 xu.'
   })[i]||'Rút ngẫu nhiên một thẻ từ −100 đến +160 xu.';
   const owner=t.owner===null?'Chưa có chủ':game.players[t.owner].name+' · Sở hữu '+owned(t)+' ô cùng nhóm';
-  const details=t.group===8?'Sở hữu 1 / 2 / 3 / 4 bến hoặc ga thu 30 / 60 / 120 / 240 xu. Không xây quán.':
-    'Đã xây '+t.shops+'/'+capacity(t)+' quán · '+t.price/2+' xu mỗi quán. Đủ bộ mở khóa 3 quán và nhân đôi tiền thuê cơ bản.';
+  const details=t.group===8?'Sở hữu 1 / 2 / 3 / 4 bến hoặc ga thu 30 / 60 / 120 / 240 xu. Không xây nhà.':
+    (t.shops===5?'Khách sạn':t.shops+'/4 nhà')+' · '+t.price/2+' xu mỗi cấp. Đủ bộ nhân đôi tiền thuê cơ bản.';
   return (t.pledged?'Đang thế chấp · Chuộc '+t.price*11/20+' xu. ':'')+owner+'\nGiá mua '+t.price+' xu · Tiền thuê '+rent(t)+' xu\n'+details+'\n\nCùng nhóm\n'+game.tiles.filter(x=>x.group===t.group).map(x=>x.name+' · '+(x.owner===null?'Trống':game.players[x.owner].name)).join('\n');
 }
 function drawBoard() {
@@ -290,7 +298,7 @@ function drawBoard() {
     tile.classList.toggle('here',player().pos===i);
     tile.classList.toggle('prize',starAt(i));
     tile.classList.toggle('owned',t.owner!=null);
-    const label=t.pledged?'Thế chấp':t.price?(t.owner===null?t.price:'◆'.repeat(t.shops)+' '+rent(t)):({0:'+200',10:'An toàn',20:'+150',30:'Về 10',7:'−100',27:'−100'})[i]||'Rút thẻ';
+    const label=t.pledged?'Thế chấp':t.price?(t.owner===null?t.price:(t.shops===5?'KS':'◆'.repeat(t.shops))+' '+rent(t)):({0:'+200',10:'An toàn',20:'+150',30:'Về 10',7:'−100',27:'−100'})[i]||'Rút thẻ';
     const amount=tile.querySelector('small');
     amount.textContent=label;
     amount.dataset.short=t.pledged?'TC':t.price?(t.owner===null?t.price:rent(t)):({0:'+200',10:'Nghỉ',20:'+150',30:'↰10',7:'−100',27:'−100'})[i]||'Thẻ';
@@ -310,14 +318,14 @@ function portfolio() {
   const groups=[];
   for(let group=0;group<=8;group++) {
     const lots=game.tiles.filter(t=>t.group===group);
-    const total=lots.filter(t=>t.owner===seat).length;
+    const total=lots.filter(t=>t.owner===seat&&!t.pledged).length;
     const button=element('button','');
     button.style.setProperty('--band',districts[group]||'#93d6ff');
     button.append(element('b',group===8?'Ga & bến':lots[0].name),element('span',total+'/'+lots.length));
     button.classList.toggle('complete',total===lots.length);
     button.onclick=()=>{
       $('detail').querySelector('h2').textContent=group===8?'Mạng lưới giao thông':'Nhóm '+lots[0].name;
-      $('detail').querySelector('p').textContent=lots.map(t=>t.name+' · '+(t.owner===null?'Mua '+t.price:game.players[t.owner].name+' · Thuê '+rent(t))+' xu').join('\n')+'\n\n'+(group===8?'Mỗi tuyến mới nhân đôi giá thuê của tất cả tuyến đang có.':'Đủ bộ tăng gấp đôi giá thuê cơ bản và mở khóa 3 quán mỗi ô.');
+      $('detail').querySelector('p').textContent=lots.map(t=>lotLabel(t)+' · '+(t.owner===null?'Mua '+t.price:game.players[t.owner].name+' · Thuê '+rent(t))+' xu').join('\n')+'\n\n'+(group===8?'Mỗi tuyến mới nhân đôi giá thuê của tất cả tuyến đang có.':'Đủ bộ tăng gấp đôi giá thuê cơ bản.');
       $('detail').showModal();
     };
     groups.push(button);
@@ -340,8 +348,8 @@ function rankings(){
 }
 function offerText(){
   const t=land();
-  if(t.owner!==null)return t.name+' · Thuê '+rent(t)+' → '+(rent(t)+t.price*2/5)+' xu';
-  const count=game.tiles.filter(x=>x.owner===game.turn&&x.group===t.group).length+1;
+  if(t.owner!==null)return t.name+' · Thuê '+rent(t)+' → '+rent(t,t.shops+1)+' xu';
+  const count=game.tiles.filter(x=>x.owner===game.turn&&!x.pledged&&x.group===t.group).length+1;
   if(player().cash<t.price)return t.name+' · Không đủ xu. Thế chấp hoặc đấu giá.';
   const after=t.group===8?30*2**(count-1):rent(t)*(count===3?2:1);
   const bonus=t.group===8?count+' tuyến · ':count===3?'Đủ bộ · ':'';
@@ -436,6 +444,7 @@ function render() {
   controls();
 }
 function openBoard() {
+  resetCityChat();
   window.chanceUI?.reset();
   $('setup').hidden=true;
   $('play').hidden=false;

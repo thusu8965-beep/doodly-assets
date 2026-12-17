@@ -78,7 +78,7 @@ function drawLobby() {
     onlineRoom.me===0?'Bạn có thể bắt đầu hoặc chờ thêm bạn bè.':'Đang chờ chủ phòng bắt đầu…';
 }
 async function applyRoom(data) {
-  if(data.unchanged) return;
+  if(data.unchanged){receiveChat(data);return;}
   if(onlineRoom?.revision!==data.revision||onlineRoom?.expired!==data.expired)$('marketDialog').close();
   const initial=!onlineRoom;
   const wasWaiting=initial || game.phase==='lobby';
@@ -101,7 +101,7 @@ async function applyRoom(data) {
   for(const [pos,tile] of Object.entries(game.lots)) Object.assign(game.tiles[pos],tile);
   $('back').textContent=game.phase==='over'?'Về sảnh':'Rời ván';
   if(wasWaiting) openBoard();
-  else render();
+  else {render();receiveChat(data);}
 }
 function returnToSetup() {
   clearTimeout(polling);
@@ -134,7 +134,7 @@ async function sendAction(op,args={},code=onlineRoom?.code) {
   let finishSync;
   if(op==='sync') pendingSync=new Promise(resolve=>{finishSync=resolve;});
   try {
-    const result=await requestRoom(op,code||'',{...args,revision:onlineRoom?.revision});
+    const result=await requestRoom(op,code||'',{...args,seq:chatSeq,revision:onlineRoom?.revision});
     showNetwork('');
     if(op==='leave') returnToSetup();
     else await applyRoom(result);

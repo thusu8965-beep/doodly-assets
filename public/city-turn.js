@@ -6,7 +6,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function animateJourney(motion){
   const original=game;
   const {seat,die,second,steps}=motion;
-  const controlsToLock=[$('bank'),$('trade'),$('back'),$('mode3d'),$('cardHistory'),$('zoom')];
+  const controlsToLock=[$('buildings'),$('bank'),$('trade'),$('back'),$('mode3d'),$('cardHistory'),$('zoom')];
   const disabled=controlsToLock.map(button=>button.disabled);
   controlsToLock.forEach(button=>button.disabled=true);
   const box=$('action');
@@ -46,6 +46,7 @@ async function animateJourney(motion){
       await pause(550);
     }
   }finally{
+    if(!onlineRoom&&game.chat)original.chat=game.chat;
     game=original;
     controlsToLock.forEach((button,i)=>button.disabled=disabled[i]);
   }

@@ -9,7 +9,7 @@ function match(city='sg') {
   const ctx=vm.createContext({document:{getElementById:()=>({})}});
   const evaluate=code=>vm.runInContext(code,ctx);
   evaluate(source.slice(0,source.lastIndexOf('\nseats();')));
-  evaluate(readFileSync(new URL('../public/city-market.js',import.meta.url),'utf8').split('function lotLabel(')[0]);
+  evaluate(readFileSync(new URL('../public/city-market.js',import.meta.url),'utf8').split('function marketButton(')[0]);
   evaluate(`render=()=>{};
     game={city:'${city}',tiles:makeTiles(cities.${city}),doubles:0,turn:0,round:1,limit:20,
       players:['A','B'].map(name=>({name,pos:0,cash:1500,out:false})),log:[]};
@@ -48,12 +48,15 @@ test('traffic cancels extra roll without a start bonus',()=>{
 test('rent, development limits and rail network',()=>{
   const run=match();
   run('player().pos=1;arrive();invest();arrive();invest();arrive()');
-  assert.equal(run('game.phase'),'end');
+  assert.equal(run('game.phase'),'offer');
   assert.equal(run('rent(land())'),60);
   run('game.tiles[2].owner=game.tiles[4].owner=0;arrive();invest();arrive();invest();arrive()');
   assert.equal(run('rent(land())'),160);
-  assert.equal(run('game.phase'),'end');
+  assert.equal(run('game.phase'),'offer');
   assert.equal(run('assets(0)'),1700);
+  run('invest();arrive();invest();arrive()');
+  assert.equal(run('rent(land())'),320);
+  assert.equal(run('game.phase'),'end');
   run('for(const t of game.tiles) if(t.group===8)t.owner=0;player().pos=3;arrive()');
   assert.equal(run('rent(land())'),240);
   assert.equal(run('game.phase'),'end');
@@ -135,4 +138,19 @@ test('auction settles once and a swap requires consent',()=>{
   assert.equal(run('land().owner'),1);
   assert.equal(run('game.tiles[2].owner'),0);
   assert.equal(run('player().cash'),1400);
+});
+
+test('sell a hotel back to four houses, then liquidate only enough for debt',()=>{
+  const run=match();
+  run("game.phase='end';game.tiles[1].owner=0;for(let i=0;i<6;i++)marketAction('build',{lot:1})");
+  assert.equal(run('game.tiles[1].shops'),5);
+  assert.equal(run('player().cash'),1250);
+  run("marketAction('pledge',{lot:1});marketAction('sell',{lot:1})");
+  assert.equal(run('player().cash'),1275);
+  assert.equal(run('game.tiles[1].shops'),4);
+  run('player().cash=10;pay(60,1)');
+  assert.equal(run('game.tiles[1].shops'),2);
+  assert.equal(run('game.players[1].cash'),1560);
+  assert.equal(run('player().cash'),0);
+  assert.ok(!run('game.tiles[1].pledged'));
 });

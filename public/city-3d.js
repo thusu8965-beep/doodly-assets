@@ -333,7 +333,7 @@ window.cityView=(()=>{
     ctx.fillRect(0,0,256,256);
     ctx.fillStyle=starAt(i)?'#cd6518':districts[t.group]||'#295779';ctx.fillRect(0,0,256,52);
     ctx.textAlign='center';ctx.fillStyle='white';ctx.font='bold 38px Arial';
-    ctx.fillText((starAt(i)?'★ ':'')+String(i).padStart(2,'0'),128,40);
+    ctx.fillText((starAt(i)?'★ ':'')+String(i).padStart(2,'0')+(t.shops===5?' · KS':t.shops?' · '+t.shops+'N':''),128,40,235);
     ctx.strokeStyle=dark?'#a3c3ff78':'#ffffff95';ctx.lineWidth=7;ctx.strokeRect(4,4,248,248);
     ctx.fillStyle=dark?'#fff9e9':'#0d1c39';ctx.font='bold 42px Arial';
     const compact=host.clientWidth<520&&!zoomed;
@@ -469,10 +469,40 @@ window.cityView=(()=>{
         paintTile(t,i);
         if(t.owner==null)return;
         const [x,z]=model(i);
-        const g=group(x*.884,.18,z*.884);buildings.push(g);
-        box(g,t.pledged?'#7d8298':colors[t.owner],0,.13,0,.29,.27,.29);
-        for(let f=0;f<t.shops;f++)box(g,t.pledged?'#7d8298':colors[t.owner],0,.34+.19*f,0,.24,.16,.24);
-        mesh(g,'roof','#a43e42',0,.35+.19*t.shops,0,.26,.18,.26).rotation.y=Math.PI/4;
+        const side=Math.floor(i/10),angle=side*Math.PI/2;
+        const g=group(x+Math.sin(angle)*.63,.15,z-Math.cos(angle)*.63);
+        g.rotation.y=-angle;
+        buildings.push(g);
+        const trim=t.pledged?'#7d8298':colors[t.owner];
+        const count=t.shops;
+        box(g,trim,0,.035,0,count ? .93 : .46,.07,count ? .38 : .16,true);
+        if(!count)return;
+        if(count===5){
+          // Art deco hotel with lit terraces, canopy, penthouse and a rooftop H.
+          box(g,'#6c234b',0,.39,0,.65,.72,.31);
+          for(let floor=0;floor<4;floor++){
+            const y=.22+floor*.14;
+            box(g,'#ff7359',0,y+.065,0,.71,.032,.35);
+            for(let col=-2;col<=2;col++)box(g,'#fff4af',col*.12,y,0,.064,.062,.322,true);
+          }
+          box(g,'#ffbd45',0,.16,0,.34,.04,.48,true);
+          box(g,'#372653',0,.81,0,.41,.17,.26);
+          for(const x of [-.064,.064])box(g,'#ffeb83',x,.85,0,.038,.17,.28,true);
+          box(g,'#ffeb83',0,.85,0,.15,.034,.28,true);
+          box(g,'#ff7864',0,.969,0,.46,.046,.3);
+          for(const x of [-.07,.07])box(g,'#ffef94',x,1,0,.035,.025,.19,true);
+          box(g,'#ffef94',0,1,0,.15,.025,.038,true);
+        }else{
+          const w=Math.min(.36,.88/count);
+          for(let k=0;k<count;k++){
+            const home=group((k-(count-1)/2)*w,0,0,g);
+            box(home,'#fff0c6',0,.18,0,w*.86,.23,.26);
+            mesh(home,'roof','#15916b',0,.37,0,w*.71,.18,.23).rotation.y=Math.PI/4;
+            box(home,'#73374d',-w*.16,.14,0,w*.18,.15,.27);
+            box(home,'#ffd355',w*.17,.21,0,w*.22,.07,.28,true);
+            box(home,'#a75640',w*.24,.38,-.065,w*.12,.15,.05);
+          }
+        }
       });
       if(cache && cache.split('|')[0]===String(game.round))beep(880);
       renderer.shadowMap.needsUpdate=true;
@@ -534,7 +564,7 @@ window.cityView=(()=>{
     const viewAngle=angle+.38*fly;
     const sin=Math.sin(viewAngle),cos=Math.cos(viewAngle),a=top?1.54:(pitch+=(elevation-pitch)*(reduced?1:.24))-.25*fly;
     const ratio=host.clientWidth/Math.max(1,host.clientHeight);
-    const half=(Math.abs(cos)+Math.abs(sin))*5.93/(zoomed?1.65:1)/(1+fly*.5);
+    const half=(Math.abs(cos)+Math.abs(sin))*6.04/(zoomed?1.65:1)/(1+fly*.5);
     const height=host.clientHeight, upper=host.clientWidth<760?174:host.clientWidth<=980?122:94, lower=dock.offsetHeight+25;
     const h=half*Math.max(1/ratio,(Math.sin(a)+.066)*height/Math.max(height*.4,height-upper-lower));
     const offset=h*(upper-lower)/height;
