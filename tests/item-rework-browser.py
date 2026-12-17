@@ -69,7 +69,7 @@ def test_item_rework(browser, width):
             external.append(url)
             route.abort()
     context.route("**/*", route_request)
-    page.goto("http://127.0.0.1:3000/")
+    page.goto("http://127.0.0.1:3000/ve.html")
     page.locator("#profileUsername").fill("qa_user")
     page.locator("#profilePassword").fill("test-only-password")
     page.locator("#profileAuthSubmit").click()

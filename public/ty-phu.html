@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cờ tỷ phú • Doodly</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/games.css">
+</head><body>
+<header><a class="logo" href="/">doodly<span>.</span></a><a href="/">← Kho game</a><button id="help">Luật chơi</button></header>
+<main id="setup">
+  <h1>Cờ tỷ phú<span>.</span></h1>
+  <div class="modes"><button id="localMode" aria-pressed="true">Chung máy</button><button id="netMode" aria-pressed="false">Online · 2–4 người</button></div>
+  <section id="online" hidden>
+    <label for="nickname">Tên của bạn</label>
+    <input id="nickname" placeholder="Nhập tên để chơi" maxlength="16" autocomplete="nickname">
+    <form id="joinForm" class="roomLine">
+      <input id="joinCode" placeholder="Mã phòng hoặc link mời" aria-label="Mã phòng hoặc link mời" required>
+      <button>Vào phòng</button>
+    </form>
+    <button id="reconnect" hidden></button>
+    <p id="joinError" role="status"></p>
+    <h3>Tạo phòng mới</h3>
+  </section>
+  <form id="newGame">
+    <fieldset><legend>Chọn bản đồ</legend>
+      <div class="choices">
+        <label class="map"><input type="radio" name="city" value="sg" checked>
+          <canvas data-city="sg" width="1000" height="480"></canvas><strong>Sài Gòn</strong><small>Bến Thành · Thủ Thiêm · Chợ Lớn</small></label>
+        <label class="map"><input type="radio" name="city" value="hn">
+          <canvas data-city="hn" width="1000" height="480"></canvas><strong>Hà Nội</strong><small>Hồ Gươm · Tây Hồ · Phố cổ</small></label>
+      </div>
+    </fieldset>
+    <div class="setupLine"><label id="countLabel">Số người chơi <select id="count"><option>2</option><option>3</option><option>4</option></select></label>
+      <label>Số lượt mỗi người <select id="limit"><option>12</option><option selected>20</option><option>30</option></select></label></div>
+    <div id="seats"></div>
+    <button id="begin" class="primary">Bắt đầu chơi →</button>
+    <button id="resume" type="button" hidden>Tiếp tục ván đã lưu</button>
+    <p id="notice" role="status"></p>
+  </form>
+</main>
+<main id="lobby" hidden>
+  <h1>Phòng chờ</h1>
+  <div class="lobbyCard">
+    <div class="roomLine"><strong id="code"></strong><button id="copyCode">Sao chép mã</button></div>
+    <div class="roomLine"><input id="invite" readonly aria-label="Link mời"><button id="copyInvite">Sao chép link</button></div>
+    <p id="copied" role="status"></p>
+    <h3 id="settings"></h3>
+    <div id="guests"></div>
+    <p id="waiting"></p>
+    <button id="start" class="primary">Bắt đầu ván</button><button id="leave">Rời phòng</button>
+  </div>
+</main>
+<p id="network" role="status" hidden></p>
+<main id="play" hidden>
+  <div class="gameHead"><h2 id="cityName"></h2><span id="round"></span><button id="back">Đổi ván</button></div>
+  <div class="layout">
+    <section id="board" aria-label="Bàn cờ">
+      <div class="middle">
+        <canvas id="view" width="1000" height="480"></canvas>
+        <div id="action" aria-live="polite"></div>
+      </div>
+    </section>
+    <aside><h3>Người chơi</h3><div id="players"></div>
+      <h3>Nhật ký</h3><ol id="log"></ol><p id="saveInfo"></p></aside>
+  </div>
+</main>
+<dialog id="rules">
+  <h2>Luật chơi</h2>
+  <p>Chơi chung máy hoặc online. Khi chơi online, mỗi thao tác có 90 giây. Quá giờ, người khác có thể bỏ qua lượt. Quay lại trên cùng trình duyệt để giữ ghế. Phòng hết hạn sau 24 giờ không có thao tác. Người chơi lần lượt tung một xúc xắc. Mỗi người có 1.000 xu và nhận thêm 240 xu mỗi lần đi qua hoặc dừng ở Xuất phát.</p>
+  <p>Mua đất trống khi dừng chân. Người khác ghé đất của bạn sẽ trả tiền thuê bằng 25% giá đất. Khi quay lại đất của mình, bạn có thể xây thêm tối đa 2 cửa hàng, mỗi cửa hàng tốn nửa giá đất và tăng tiền thuê thêm 25% giá đất.</p>
+  <p>Ô đặc biệt mang đến sự kiện, thưởng hoặc phí. Nếu thiếu xu trả nợ, bạn trả hết tiền mặt, bị loại và trả đất về bàn.</p>
+  <p>Người trụ lại cuối cùng thắng. Khi hết lượt, người có tổng tiền mặt, giá đất và chi phí xây dựng cao nhất thắng. Bằng điểm thì cùng thắng.</p>
+  <form method="dialog"><button class="primary">Đã hiểu</button></form>
+</dialog>
+<dialog id="detail"><h2></h2><p></p><form method="dialog"><button>Đóng</button></form></dialog>
+<script src="/config.js?v=city-1"></script><script src="/skyline.js"></script><script src="/ty-phu.js"></script>
+<script src="/city-online.js"></script></body></html>
