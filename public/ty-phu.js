@@ -73,15 +73,16 @@ function makeTiles(city) {
 function player() {return game.players[game.turn];}
 function land() {return game.tiles[player().pos];}
 function owned(t) {
-  return t.owner===null?0:game.tiles.filter(x=>x.group===t.group && x.owner===t.owner).length;
+  return t.owner===null?0:game.tiles.filter(x=>x.group===t.group && x.owner===t.owner && !x.pledged).length;
 }
 function rent(t) {
+  if(t.pledged)return 0;
   if(t.group===8) return 30 * 2**Math.max(0,owned(t)-1);
   return t.price/5 * ((owned(t)===3?2:1)+2*t.shops);
 }
-function capacity(t) {return t.group===8?0:owned(t)===3?3:1;}
+function capacity(t) {return t.pledged||t.group===8?0:owned(t)===3?3:1;}
 function assets(i) {
-  return game.tiles.filter(t=>t.owner===i).reduce((sum,t)=>sum+t.price*(1+t.shops/2),game.players[i].cash);
+  return game.tiles.filter(t=>t.owner===i).reduce((sum,t)=>sum+t.price*(1+t.shops/2)-(t.pledged?t.price*11/20:0),game.players[i].cash);
 }
 function record(message) {
   game.message = message;
@@ -90,13 +91,20 @@ function record(message) {
 }
 function pay(amount, owner) {
   const p = player();
+  const lots=game.tiles.filter(t=>t.owner===game.turn&&!t.pledged).sort((a,b)=>a.price-b.price);
+  for(const t of lots){
+    if(p.cash>=amount)break;
+    t.pledged=true;p.cash+=t.price/2;
+    game.log.unshift('Tự thế chấp '+t.name+' · +'+t.price/2+' xu');
+    game.log.length=Math.min(8,game.log.length);
+  }
   if(owner !== undefined) game.players[owner].cash += Math.min(p.cash,amount);
   p.cash -= amount;
   if(p.cash < 0) {
     p.cash=0;
     p.out=true;
     for(const t of game.tiles) {
-      if(t.owner===game.turn) {t.owner=null; t.shops=0;}
+      if(t.owner===game.turn) {t.owner=null; t.shops=0;t.pledged=false;}
     }
     record(game.message+' · Phá sản!');
   }
@@ -143,8 +151,9 @@ function arrive() {
     record('★ Săn sao · +120 xu');
   }
   if(t.price) {
-    if(t.owner===null || t.owner===game.turn) {
-      if((t.owner===null || t.shops<capacity(t)) && p.cash>=cost()) game.phase='offer';
+    if(t.pledged)record(t.name+' · Đang thế chấp, miễn tiền thuê');
+    else if(t.owner===null || t.owner===game.turn) {
+      if(t.owner===null || (t.shops<capacity(t) && p.cash>=cost())) game.phase='offer';
       record(t.name+' · '+(game.phase==='offer'?'Thuê '+rent(t)+' xu':t.owner!==null && t.shops>=capacity(t)?'Đã đạt giới hạn xây dựng':'Không đủ xu'));
     } else {
       record(t.name+' · Trả '+rent(t)+' xu cho '+game.players[t.owner].name);
@@ -214,6 +223,7 @@ function move() {
 function cost() {return land().price/(land().owner===null?1:2);}
 function invest() {
   const t=land(), price=cost();
+  if(t.pledged||player().cash<price||game.phase!=='offer')return;
   if(t.owner===null) t.owner=game.turn;
   else t.shops++;
   player().cash-=price;
@@ -251,7 +261,7 @@ function describe(t,i) {
   const owner=t.owner===null?'Chưa có chủ':game.players[t.owner].name+' · Sở hữu '+owned(t)+' ô cùng nhóm';
   const details=t.group===8?'Sở hữu 1 / 2 / 3 / 4 bến hoặc ga thu 30 / 60 / 120 / 240 xu. Không xây quán.':
     'Đã xây '+t.shops+'/'+capacity(t)+' quán · '+t.price/2+' xu mỗi quán. Đủ bộ mở khóa 3 quán và nhân đôi tiền thuê cơ bản.';
-  return owner+'\nGiá mua '+t.price+' xu · Tiền thuê '+rent(t)+' xu\n'+details+'\n\nCùng nhóm\n'+game.tiles.filter(x=>x.group===t.group).map(x=>x.name+' · '+(x.owner===null?'Trống':game.players[x.owner].name)).join('\n');
+  return (t.pledged?'Đang thế chấp · Chuộc '+t.price*11/20+' xu. ':'')+owner+'\nGiá mua '+t.price+' xu · Tiền thuê '+rent(t)+' xu\n'+details+'\n\nCùng nhóm\n'+game.tiles.filter(x=>x.group===t.group).map(x=>x.name+' · '+(x.owner===null?'Trống':game.players[x.owner].name)).join('\n');
 }
 function drawBoard() {
   const board=$('board');
@@ -280,10 +290,10 @@ function drawBoard() {
     tile.classList.toggle('here',player().pos===i);
     tile.classList.toggle('prize',starAt(i));
     tile.classList.toggle('owned',t.owner!=null);
-    const label=t.price?(t.owner===null?t.price:'◆'.repeat(t.shops)+' '+rent(t)):({0:'+200',10:'An toàn',20:'+150',30:'Về 10',7:'−100',27:'−100'})[i]||'Rút thẻ';
+    const label=t.pledged?'Thế chấp':t.price?(t.owner===null?t.price:'◆'.repeat(t.shops)+' '+rent(t)):({0:'+200',10:'An toàn',20:'+150',30:'Về 10',7:'−100',27:'−100'})[i]||'Rút thẻ';
     const amount=tile.querySelector('small');
     amount.textContent=label;
-    amount.dataset.short=t.price?(t.owner===null?t.price:rent(t)):({0:'+200',10:'Nghỉ',20:'+150',30:'↰10',7:'−100',27:'−100'})[i]||'Thẻ';
+    amount.dataset.short=t.pledged?'TC':t.price?(t.owner===null?t.price:rent(t)):({0:'+200',10:'Nghỉ',20:'+150',30:'↰10',7:'−100',27:'−100'})[i]||'Thẻ';
     tile.title=t.name+' · '+label+(t.owner!=null?' · '+game.players[t.owner].name:'');
     tile.setAttribute('aria-label',i+' '+t.name+' '+label);
     const tokens=tile.lastChild;
@@ -332,6 +342,7 @@ function offerText(){
   const t=land();
   if(t.owner!==null)return t.name+' · Thuê '+rent(t)+' → '+(rent(t)+t.price*2/5)+' xu';
   const count=game.tiles.filter(x=>x.owner===game.turn&&x.group===t.group).length+1;
+  if(player().cash<t.price)return t.name+' · Không đủ xu. Thế chấp hoặc đấu giá.';
   const after=t.group===8?30*2**(count-1):rent(t)*(count===3?2:1);
   const bonus=t.group===8?count+' tuyến · ':count===3?'Đủ bộ · ':'';
   return t.name+' · '+bonus+'Thuê '+after+' xu · Còn '+(player().cash-cost())+' xu sau mua';
@@ -339,6 +350,7 @@ function offerText(){
 function controls() {
   const p=player(), box=$('action');
   box.replaceChildren();
+  if(marketControls())return;
   if(game.phase==='over') {
     const scores=game.players.map((p,i)=>p.out?-1:assets(i));
     const best=Math.max(...scores);
@@ -373,12 +385,11 @@ function controls() {
       return starAt(pos)&&(t.owner===null||t.owner===game.turn);
     });
     const play=p.tickets&&target?()=>travel(target):roll;
-    timer=setTimeout(game.phase==='roll'?play:choose?invest:next,$('chanceDialog').open?4200:1000);
+    const fallback=game.phase==='offer'&&land().owner===null?()=>marketAction('auction'):next;
+    timer=setTimeout(game.phase==='roll'?play:choose?invest:fallback,$('chanceDialog').open?4200:1000);
   } else if(game.phase==='roll') {action('Tung xúc xắc',roll);travelOptions();}
-  else if(game.phase==='offer') {
-    action((land().owner===null?(land().group===8?'Mua tuyến':'Mua đất'):'Xây quán')+' · '+cost(),invest);
-    action('Bỏ qua',next,false);
-  } else action(game.doubles?'Nhận lượt thêm':'Hết lượt',next);
+  else if(game.phase==='offer')offerControls();
+  else action(game.doubles?'Nhận lượt thêm':'Hết lượt',next);
 }
 function render() {
   clearTimeout(timer);
@@ -392,14 +403,20 @@ function render() {
   $('round').textContent='Vòng '+game.round+'/'+game.limit;
   drawBoard();
   $('players').replaceChildren();
+  $('balances').replaceChildren();
   game.players.forEach((p,i)=>{
-    const row=element('div','','player'+(i===game.turn && game.phase!=='over'?' active':''));
+    const row=element('div','','player'+(i===marketActor() && game.phase!=='over'?' active':''));
     row.style.setProperty('--color',colors[i]);
     row.innerHTML=portrait(i);
     const info=element('div','');
     info.append(element('b',p.name),element('small',p.out?'Phá sản':p.cash+' xu · '+(p.tickets??0)+' vé · Tổng '+assets(i)));
     row.append(info);
     $('players').append(row);
+    const chip=element('button','',i===marketActor()?'current':'');
+    chip.style.setProperty('--seat',colors[i]);
+    chip.append(element('span',p.name),element('b',p.out?'Đã loại':p.cash+' xu'));
+    chip.onclick=()=>$('sideToggle').click();
+    $('balances').append(chip);
   });
   window.cityView?.sync();
   window.chanceUI?.sync();
@@ -422,6 +439,8 @@ function openBoard() {
   window.chanceUI?.reset();
   $('setup').hidden=true;
   $('play').hidden=false;
+  $('play').classList.remove('showPanel');
+  $('sideToggle').setAttribute('aria-expanded','false');
   window.cityView?.open();
   $('cityName').textContent=cities[game.city].name;
   $('view').dataset.city=game.city;
@@ -438,6 +457,7 @@ function openBoard() {
 }
 function setup() {
   clearTimeout(timer);
+  $('marketDialog').close();
   $('play').hidden=true;
   window.cityView?.stop();
   window.chanceUI?.reset();
@@ -469,7 +489,7 @@ $('newGame').onsubmit=event=>{
 };
 $('resume').onclick=()=>{game=saved;game.players.forEach(p=>p.tickets??=2);openBoard();};
 $('rank').onclick=rankings;
-$('help').onclick=()=>$('rules').showModal();
+$('viewRules').onclick=$('help').onclick=()=>$('rules').showModal();
 $('back').onclick=()=>onlineRoom?exitOnline():setup;
 seats();
 setup();

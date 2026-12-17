@@ -2,7 +2,7 @@
 <html lang="vi"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cờ tỷ phú • Doodly</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/games.css">
-<link rel="stylesheet" href="/atlas.css"><link rel="stylesheet" href="/gala.css"></head><body>
+<link rel="stylesheet" href="/atlas.css"><link rel="stylesheet" href="/gala.css"><link rel="stylesheet" href="/market.css"></head><body>
 <header><a class="logo" href="/">doodly<span>.</span></a><a href="/">← Kho game</a><button id="help">Luật chơi</button><button id="account">Đăng nhập</button></header>
 <main id="setup">
   <div class="galaTitle">
@@ -57,19 +57,24 @@
   <div id="tools3d">
     <button id="mode3d">Bản 2D</button><button id="spinLeft" aria-label="Xoay trái">↶</button><button id="spinRight" aria-label="Xoay phải">↷</button><button id="tilt">Nhìn từ trên</button><button id="sun">Ban đêm</button><button id="audioBtn">Bật âm</button>
   </div>
+  <nav id="finance"><button id="bank">Ngân hàng</button><button id="trade">Giao dịch</button><button id="sideToggle" aria-expanded="false">Người chơi</button></nav>
   <div class="layout">
-    <div id="world" hidden><div id="scene"></div><div id="dock"></div></div><div id="frame"><section id="board" aria-label="Bàn cờ">
+    <div id="world" hidden><div id="scene"></div><div id="balances"></div><small id="orbitHint">Kéo ngang để xoay · Kéo dọc để nghiêng</small><div id="dock"></div></div><div id="frame"><section id="board" aria-label="Bàn cờ">
       <div class="middle">
         <div id="view"></div><strong id="nowAt"></strong>
         <div id="action" aria-live="polite"></div>
       </div>
     </section></div>
-    <aside><button id="rank">Xếp hạng</button><h3>Người chơi</h3><div id="players"></div>
+    <aside><button id="panelClose">Đóng ×</button><button id="viewRules">Luật chơi</button><button id="rank">Xếp hạng</button><h3>Người chơi</h3><div id="players"></div>
       <section id="hunt"><strong>★ Săn sao <em>+120 xu</em></strong><div id="prizes"></div><small>Đổi vị trí mỗi vòng · Chạm để xem ô</small></section>
       <h3 id="portfolioTitle"></h3><div id="portfolio"></div>
       <button id="cardHistory" hidden>Xem lại lá bài</button><h3>Nhật ký</h3><ol id="log"></ol><p id="saveInfo"></p></aside>
   </div>
 </main>
+<dialog id="marketDialog" aria-labelledby="marketTitle">
+  <h2 id="marketTitle"></h2><div id="marketBody"></div>
+  <form method="dialog"><button>Về bàn cờ</button></form>
+</dialog>
 <dialog id="routeDialog"><h2>Vé đi thẳng</h2><p>Chọn một điểm đến thay cho việc tung xúc xắc. Chỉ mất vé khi chọn ô.</p><div id="routes"></div><form method="dialog"><button>Giữ vé</button></form></dialog>
 <dialog id="ceremony" aria-labelledby="winnerName">
   <div class="cup">
@@ -102,17 +107,20 @@
   <button id="closeCard">Đóng</button>
 </dialog>
 <dialog id="rules">
-  <h2>Luật chơi</h2><p>Chọn ô để xem giá và chủ sở hữu. Kéo ngang để xoay thành phố, kéo khi phóng to để xem từng khu. Dùng Bản 2D để chuyển sang bàn phẳng.</p>
+  <h2>Luật chơi</h2><p>Chạm ô để xem thông tin. Kéo ngang để xoay 360°, kéo dọc để nghiêng. Khi phóng to, kéo để di chuyển và dùng nút xoay để đổi hướng. Dùng Bản 2D để chuyển sang bàn phẳng.</p>
   <p><b>Đường đua 40 ô</b> · Mỗi người có 1.500 xu. Đi theo chiều kim đồng hồ bằng tổng hai xúc xắc. Qua hoặc đến Xuất phát nhận 200 xu một lần.</p>
   <p><b>Săn sao</b> · Bốn ô có ngôi sao đổi vị trí mỗi vòng. Dừng đúng ô nhận ngay 120 xu trước khi tính tiền thuê hoặc mua đất. Mỗi người có 2 vé đi thẳng để tự chọn bước đi từ 1 đến 6 ô thay cho tung xúc xắc. Dùng vé kết thúc chuỗi đổ đôi. Ô Lễ hội tặng thêm một vé.</p>
   <p><b>Đổ đôi</b> · Giải quyết ô vừa đến rồi tung thêm. Ba đôi liên tiếp hoặc gặp Kẹt xe sẽ đưa bạn về Trạm nghỉ, kết thúc lượt và không thưởng qua Xuất phát. Lượt sau đi bình thường.</p>
-  <p><b>Đầu tư</b> · Khi dừng ở đất trống, mua hoặc bỏ qua. Thuê cơ bản bằng 20% giá. Khi trở lại đất của mình, xây được một quán với nửa giá đất, tăng tiền thuê thêm 40% giá đất. Đủ ba đất cùng màu, tiền thuê cơ bản gấp đôi và mỗi ô được xây tối đa ba quán, mỗi lần ghé xây một quán.</p>
+  <p><b>Đầu tư</b> · Khi dừng ở ô trống, mua theo giá niêm yết hoặc mở đấu giá. Thuê cơ bản bằng 20% giá. Khi trở lại đất của mình, xây được một quán với nửa giá đất, tăng tiền thuê thêm 40% giá đất. Đủ ba đất cùng màu, tiền thuê cơ bản gấp đôi và mỗi ô được xây tối đa ba quán, mỗi lần ghé xây một quán.</p>
+  <p><b>Đấu giá</b> · Người vừa dừng đi trước, sau đó lần lượt theo thứ tự ghế. Tăng ít nhất 10 xu, không vượt số dư. Bỏ cuộc không được quay lại. Người trả cao nhất nhận ô, nếu tất cả bỏ cuộc ô vẫn trống. Lượt trở về người mở phiên.</p>
+  <p><b>Ngân hàng</b> · Thế chấp nhận nửa giá gốc, chuộc trả khoản vay cộng 10%. Ô thế chấp không thu thuê, không tính vào bộ, không được xây hay giao dịch. Nếu thiếu tiền trả phí hoặc tiền thuê, ngân hàng tự thế chấp từ ô rẻ nhất. Tổng tài sản trừ số xu phải chuộc.</p>
+  <p><b>Giao dịch</b> · Trước khi tung hoặc sau khi xử lý ô, chọn đối tác rồi mua, bán hoặc đổi mỗi bên một ô kèm xu bù chênh lệch. Mỗi bên phải giao ít nhất một ô hoặc xu. Quán chuyển theo đất. Đối tác có thể từ chối. Khi chơi chung máy, chuyển máy cho người được nêu tên để xác nhận.</p>
   <p><b>Giao thông</b> · Mua ga hoặc bến giá 200. Có 1, 2, 3 hoặc 4 tuyến thì mỗi tuyến thu 30, 60, 120 hoặc 240 xu. Không xây trên tuyến.</p>
   <p><b>Sự kiện</b> · Lễ hội tặng 150. Thuế và phí trừ 100. Đến ô Cơ hội, bấm Rút lá bài để lật thẻ. Dùng Xem lại lá bài để đọc 8 thẻ gần nhất. Mỗi thẻ chỉ tác dụng một lần, ngẫu nhiên cộng 160, cộng 100, trừ 60 hoặc trừ 100. Chạm vào ô để xem chi tiết. Số dưới ô là giá mua, chuyển thành giá thuê khi đã có chủ.</p>
-  <p><b>Thắng ván</b> · Không đủ trả nợ thì trả hết tiền mặt, trả đất về bàn và bị loại. Người cuối cùng trụ lại thắng. Hết số vòng, cộng tiền mặt, giá mua và chi phí xây dựng. Bằng điểm cùng thắng.</p>
-  <p><b>Online</b> · Sau 90 giây người khác có thể bỏ qua lượt quá giờ. Dùng cùng trình duyệt để trở lại. Phòng hết hạn sau 24 giờ không hoạt động.</p>
+  <p><b>Thắng ván</b> · Nếu đã thế chấp hết mà vẫn thiếu xu thì trả hết tiền mặt, trả đất về bàn và bị loại. Người cuối cùng trụ lại thắng. Hết số vòng, cộng tiền mặt, giá mua và chi phí xây dựng. Bằng điểm cùng thắng.</p>
+  <p><b>Online</b> · Sau 90 giây người khác có thể xử lý quá giờ, tính là bỏ đấu giá hoặc từ chối đề nghị. Có người rời ván sẽ hủy phiên đấu giá. Dùng cùng trình duyệt để trở lại. Phòng hết hạn sau 24 giờ không hoạt động.</p>
   <form method="dialog"><button class="primary">Đã hiểu</button></form>
 </dialog>
 <dialog id="detail"><h2></h2><p></p><form method="dialog"><button>Đóng</button></form></dialog>
 <script src="/config.js?v=city-1"></script><script src="/profile.js"></script><script src="/game-account.js"></script><script src="/skyline.js"></script><script src="/atlas.js"></script><script src="/ty-phu.js"></script>
-<script src="/gala.js"></script><script src="/three-city.min.js"></script><script src="/city-3d.js"></script><script src="/city-turn.js"></script><script src="/city-online.js"></script></body></html>
+<script src="/gala.js"></script><script src="/three-city.min.js"></script><script src="/city-3d.js"></script><script src="/city-turn.js"></script><script src="/city-market.js"></script><script src="/city-online.js"></script></body></html>

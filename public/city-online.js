@@ -32,7 +32,7 @@ function showNetwork(text) {
 }
 function lockButtons(disabled) {
   for(const node of document.querySelectorAll('#setup button,#start,#leave,#back,#action button')) {
-    node.disabled=disabled;
+    node.disabled=disabled||node.dataset.unaffordable==='true';
   }
   if(!disabled && onlineRoom) $('start').disabled=game.players.length<2;
 }
@@ -79,6 +79,7 @@ function drawLobby() {
 }
 async function applyRoom(data) {
   if(data.unchanged) return;
+  if(onlineRoom?.revision!==data.revision||onlineRoom?.expired!==data.expired)$('marketDialog').close();
   const initial=!onlineRoom;
   const wasWaiting=initial || game.phase==='lobby';
   const motion=data.state.motion;
@@ -188,10 +189,8 @@ function onlineControls() {
   } else if(game.phase==='roll') {
     action('Tung xúc xắc',()=>sendAction('roll'));
     travelOptions();
-  } else if(game.phase==='offer') {
-    action((land().owner===null?(land().group===8?'Mua tuyến':'Mua đất'):'Xây quán')+' · '+cost(),()=>sendAction('buy'));
-    action('Bỏ qua',()=>sendAction('next'),false);
-  } else action(game.doubles?'Nhận lượt thêm':'Hết lượt',()=>sendAction('next'));
+  } else if(game.phase==='offer')offerControls();
+  else action(game.doubles?'Nhận lượt thêm':'Hết lượt',()=>sendAction('next'));
 }
 function exitOnline() {
   if(game.phase==='over') return returnToSetup();

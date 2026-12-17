@@ -6,7 +6,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function animateJourney(motion){
   const original=game;
   const {seat,die,second,steps}=motion;
-  const controlsToLock=[$('back'),$('mode3d'),$('cardHistory'),$('zoom')];
+  const controlsToLock=[$('bank'),$('trade'),$('back'),$('mode3d'),$('cardHistory'),$('zoom')];
   const disabled=controlsToLock.map(button=>button.disabled);
   controlsToLock.forEach(button=>button.disabled=true);
   const box=$('action');

@@ -16,6 +16,7 @@ await db.exec(`
  insert into doodly.wallets values('one','Doodly Demo',5);
 `)
 await db.exec(fs.readFileSync('supabase/migrations/20261217090000_city40.sql','utf8'))
+await db.exec(fs.readFileSync('supabase/migrations/20261217120000_city_market.sql','utf8'))
 await db.exec('set role anon')
 } catch(e){console.error(e.message,e.position,e.where);process.exit(1)}
 const root=path.resolve('public')
@@ -44,6 +45,6 @@ const handler=async(req,res)=>{
  }catch(e){console.log(e.message,e.where);res.writeHead(400);res.end(JSON.stringify({message:e.message,code:e.code}))}
 }
 for(const address of ['127.0.0.1']) {
-  http.createServer(handler).listen(3262,address,()=>console.log('Ready',address))
+  http.createServer(handler).listen(3278,address,()=>console.log('Ready',address))
 }
 

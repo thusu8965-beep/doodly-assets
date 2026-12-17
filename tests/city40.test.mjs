@@ -9,6 +9,7 @@ function match(city='sg') {
   const ctx=vm.createContext({document:{getElementById:()=>({})}});
   const evaluate=code=>vm.runInContext(code,ctx);
   evaluate(source.slice(0,source.lastIndexOf('\nseats();')));
+  evaluate(readFileSync(new URL('../public/city-market.js',import.meta.url),'utf8').split('function lotLabel(')[0]);
   evaluate(`render=()=>{};
     game={city:'${city}',tiles:makeTiles(cities.${city}),doubles:0,turn:0,round:1,limit:20,
       players:['A','B'].map(name=>({name,pos:0,cash:1500,out:false})),log:[]};
@@ -59,7 +60,7 @@ test('rent, development limits and rail network',()=>{
 });
 test('insolvency transfers available cash only, clears assets and ends match',()=>{
   const run=match();
-  run('game.tiles[1].owner=1;game.tiles[8].owner=0;player().cash=15;player().pos=1;arrive()');
+  run('game.tiles[1].owner=1;game.tiles[8].owner=0;game.tiles[8].pledged=true;player().cash=15;player().pos=1;arrive()');
   assert.equal(run('game.players[1].cash'),1515);
   assert.equal(run('game.tiles[8].owner'),null);
   assert.equal(run('game.phase'),'over');
@@ -112,4 +113,26 @@ test('a negative chance card can end the game',()=>{
   assert.equal(run('player().out'),true);
   assert.equal(run('game.phase'),'over');
   assert.equal(run('game.cards[0].kind'),1);
+});
+
+test('mortgage blocks rent and sale until redeemed',()=>{
+  const run=match();
+  run("game.phase='roll';game.tiles[1].owner=0;marketAction('pledge',{lot:1})");
+  assert.equal(run('rent(game.tiles[1])'),0);
+  assert.equal(run('tradeOK({actor:1,give:1,take:null,cash:-50})'),false);
+  run("marketAction('redeem',{lot:1})");
+  assert.equal(run('player().cash'),1495);
+  assert.ok(run('rent(game.tiles[1])')>0);
+});
+test('auction settles once and a swap requires consent',()=>{
+  const run=match('hn');
+  run("game.phase='offer';player().pos=1;marketAction('auction');marketAction('bid',{bid:80});marketAction('pass')");
+  assert.equal(run('land().owner'),0);
+  assert.equal(run('player().cash'),1420);
+  run("game.tiles[2].owner=1;marketAction('propose',{actor:1,give:1,take:2,cash:20})");
+  assert.equal(run('land().owner'),0);
+  run("marketAction('accept');marketAction('accept')");
+  assert.equal(run('land().owner'),1);
+  assert.equal(run('game.tiles[2].owner'),0);
+  assert.equal(run('player().cash'),1400);
 });

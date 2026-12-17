@@ -4,7 +4,7 @@ window.cityView=(()=>{
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let renderer,scene,camera,sun,sky,night=true,active=false,flat=false,top=false,zoomed=false;
   let flyStart=0;
-  let heading=0,angle=0,dx=0,dz=0,raf,last=0,city,cache='',sound,muted=true;
+  let elevation=.76,pitch=.76,heading=0,angle=0,dx=0,dz=0,raf,last=0,city,cache='',sound,muted=true;
   let tiles=[],pawns=[],buildings=[],lights=[],geometry,materials,positions=[],marker;
   const model=(i)=>[i<=10?i-5:i<=20?5:i<=30?25-i:-5,i<=10?-5:i<=20?i-15:i<=30?5:35-i];
   function mesh(parent,shape,color,x,y,z,w,h,d,glow=false) {
@@ -342,7 +342,7 @@ window.cityView=(()=>{
     ctx.fillText(compact?words.map(w=>w[0]).join(''):split?words.slice(0,-1).join(' '):t.name,128,!compact&&split?105:132,238);
     if(split&&!compact) ctx.fillText(words.at(-1),128,153,235);
     ctx.font=compact?'bold 70px Arial':'bold 52px Arial';ctx.fillStyle=dark?'#ffdc78':'#833d24';
-    ctx.fillText(t.price?(t.owner===null?t.price:rent(t)):(special[i]||'?'),128,221,210);
+    ctx.fillText(t.pledged?'TC':t.price?(t.owner===null?t.price:rent(t)):(special[i]||'?'),128,221,210);
     if(t.owner!=null){ctx.fillStyle=colors[t.owner];ctx.fillRect(0,228,256,28);}
     const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
     const label=tiles[i].label;
@@ -457,7 +457,7 @@ window.cityView=(()=>{
       else if((previousPhase==='move'||previousPhase==='roll')&&starAt(player().pos)&&['offer','end'].includes(game.phase))cheer(false);
     }
     previousPhase=game.phase;
-    const key=game.round+'|'+game.tiles.map(t=>[t.owner,t.shops].join(':')).join('|');
+    const key=game.round+'|'+game.tiles.map(t=>[t.owner,t.shops,t.pledged].join(':')).join('|');
     if(cache!==key){
       for(const o of buildings)scene.remove(o);
       buildings=[];
@@ -470,8 +470,8 @@ window.cityView=(()=>{
         if(t.owner==null)return;
         const [x,z]=model(i);
         const g=group(x*.884,.18,z*.884);buildings.push(g);
-        box(g,colors[t.owner],0,.13,0,.29,.27,.29);
-        for(let f=0;f<t.shops;f++)box(g,colors[t.owner],0,.34+.19*f,0,.24,.16,.24);
+        box(g,t.pledged?'#7d8298':colors[t.owner],0,.13,0,.29,.27,.29);
+        for(let f=0;f<t.shops;f++)box(g,t.pledged?'#7d8298':colors[t.owner],0,.34+.19*f,0,.24,.16,.24);
         mesh(g,'roof','#a43e42',0,.35+.19*t.shops,0,.26,.18,.26).rotation.y=Math.PI/4;
       });
       if(cache && cache.split('|')[0]===String(game.round))beep(880);
@@ -532,11 +532,13 @@ window.cityView=(()=>{
     angle+=reduced?(heading-angle):(heading-angle)*.22;
     const fly=reduced||top||zoomed||game.phase!=='roll'?0:Math.max(0,1-(time-flyStart)/1450)**3;
     const viewAngle=angle+.38*fly;
-    const sin=Math.sin(viewAngle),cos=Math.cos(viewAngle),a=top?1.54:.89-.31*fly;
+    const sin=Math.sin(viewAngle),cos=Math.cos(viewAngle),a=top?1.54:(pitch+=(elevation-pitch)*(reduced?1:.24))-.25*fly;
     const ratio=host.clientWidth/Math.max(1,host.clientHeight);
     const half=(Math.abs(cos)+Math.abs(sin))*5.93/(zoomed?1.65:1)/(1+fly*.5);
-    const h=half*Math.max(1/ratio,Math.sin(a)+.045);
-    camera.left=-h*ratio;camera.right=h*ratio;camera.top=h;camera.bottom=-h;
+    const height=host.clientHeight, upper=host.clientWidth<760?174:host.clientWidth<=980?122:94, lower=dock.offsetHeight+25;
+    const h=half*Math.max(1/ratio,(Math.sin(a)+.066)*height/Math.max(height*.4,height-upper-lower));
+    const offset=h*(upper-lower)/height;
+    camera.left=-h*ratio;camera.right=h*ratio;camera.top=h+offset;camera.bottom=-h+offset;
     camera.position.set(dx+sin*Math.cos(a)*24,Math.sin(a)*24,dz+cos*Math.cos(a)*24);
     camera.lookAt(dx,0,dz);camera.updateProjectionMatrix();
     for(const {label} of tiles)label.rotation.z=Math.round(angle/(Math.PI/2))*Math.PI/2;
@@ -580,11 +582,11 @@ window.cityView=(()=>{
         flat=true;$('tools3d').hidden=true;display();return;
       }
     }
-    previousPhase=game.phase;city=game.city;heading=angle=.135;
+    previousPhase=game.phase;city=game.city;heading=angle=.135;elevation=pitch=host.clientWidth<760?1.13:.76;
     build();flyStart=performance.now();display();
   }
   let drag;
-  host.onpointerdown=e=>{flyStart=-2000;host.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,angle:heading,dx,dz};};
+  host.onpointerdown=e=>{$('orbitHint').hidden=true;flyStart=-2000;host.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,angle:heading,elevation,dx,dz};};
   host.onpointermove=e=>{
     if(!drag)return;
     const x=(e.clientX-drag.x)/host.clientWidth,y=(e.clientY-drag.y)/host.clientHeight;
@@ -592,7 +594,10 @@ window.cityView=(()=>{
       const clamp=n=>Math.max(-3,Math.min(3,n));
       dx=clamp(drag.dx-8*(x*Math.cos(angle)+y*Math.sin(angle)));
       dz=clamp(drag.dz-8*(y*Math.cos(angle)-x*Math.sin(angle)));
-    }else heading=drag.angle-x*Math.PI;
+    }else {
+      heading=drag.angle-x*2*Math.PI;
+      elevation=Math.max(.43,Math.min(1.46,drag.elevation+y*1.65));
+    }
   };
   host.onpointercancel=()=>drag=null;
   host.onpointerup=e=>{
