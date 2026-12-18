@@ -20,6 +20,10 @@ await db.exec(fs.readFileSync('supabase/migrations/20261217120000_city_market.sq
 await db.exec(fs.readFileSync('supabase/migrations/20261217120001_city_hotels_chat.sql','utf8'))
 await db.exec(fs.readFileSync('supabase/migrations/20261217120002_city_fortune.sql','utf8'))
 await db.exec(fs.readFileSync('supabase/migrations/20261217120003_city_room_settings.sql','utf8'))
+await db.exec(`alter table doodly.wallets add xp bigint default 0,add coins integer default 100;
+create table doodly.party_friend_codes(uid uuid,code uuid);
+create table doodly.party_friends_links(sender uuid,receiver uuid,accepted boolean);`)
+await db.exec(fs.readFileSync('supabase/migrations/20261218090749_city_tour.sql','utf8'))
 
 // Fixtures exist only in this isolated, in-memory PostgreSQL instance.
 let code='',revision;
@@ -212,4 +216,63 @@ assert.ok(s.players[1].bot);
 assert.deepEqual([s.initialCash,s.limit,s.seconds],[2700,6,20]);
 await act('start',{},1);
 console.log('Settings limits, host permissions, bot seats, bids, trades, roll, timeout races, rematch and host transfer verified');
+
+// Exercise the server worker and social RPCs without any production credentials.
+const uid=i=>'00000000-0000-0000-0000-00000000000'+i;
+const login=async i=>db.query("select set_config('demo.uid',$1,false)",[i?uid(i):'']);
+await db.exec(`insert into doodly.account_wallets values('${uid(2)}','two');
+insert into doodly.wallets values('two','Binh',3);
+insert into doodly.party_friend_codes values('${uid(2)}','10000000-0000-0000-0000-000000000002');
+insert into doodly.party_friends_links values('${uid(1)}','${uid(2)}',true)`);
+const social=async(op,args={})=>(await db.query('select public.doodly_city40_action($1,$2,$3,$4) as data',[op,code,'f'.repeat(64),args])).rows[0].data;
+await login(1);
+await act('create',{city:'vn',mode:'rush',tour:true,skill:'hard',limit:20});
+assert.equal((await social('career')).friends[0].name,'Binh');
+await social('invite',{friend:'10000000-0000-0000-0000-000000000002'});
+await login(2);
+assert.equal((await social('career')).invites[0].code,code);
+await act('join');
+await login(1);
+s=await act('start');
+async function put(t){
+ await db.query("update doodly.city40_rooms set state=$1,changed_at=now()-interval '3 seconds' where code=$2",[t,code]);
+}
+s.lots={1:{owner:0,shops:0,district:0},2:{owner:0,shops:0,district:0},4:{owner:1,shops:0,district:0}};
+await put(s);
+await act('propose',{give:[1,2],take:[4],cash:0,actor:1});
+await login(2);
+await act('counter',{give:[4],take:[1,2],cash:50,actor:0});
+await login(1);
+s=await act('accept');
+assert.equal(s.lots[1].owner,1);assert.equal(s.players[0].cash,1550);
+s.players[0].cash=10;s.players[0].pos=6;
+await put(s);
+s=await act('travel',{steps:1});
+assert.equal(s.phase,'debt');
+s=await act('pledge',{lot:4});assert.equal(s.players[0].cash,50);
+s=await act('liquidate');assert.equal(s.phase,'over');
+assert.equal((await social('career')).earned,0);
+await act('rematch');s=await act('start');
+s.round=3;s.started=Date.now()-130000;s.until=Date.now()-2000;
+s.players.forEach(p=>p.moves=2);s.players[0].cash=2500;
+await put(s);
+await db.exec('select doodly.city_tick()');
+s=await act('sync');
+assert.equal(s.phase,'over');
+assert.equal((await social('career')).earned,40);
+assert.equal((await db.query("select coins from doodly.wallets where hash='one'")).rows[0].coins,120);
+await login(0);
+await act('create',{name:'Andy',city:'ha',mode:'team',tour:true,skill:'hard',limit:5});
+await act('add_bot');await assert.rejects(act('start'));
+await act('add_bot');await act('add_bot');s=await act('start');
+s=await act('support');assert.equal(s.players[2].cash,1600);
+s.lots=Object.fromEntries([1,2,4].map(i=>[i,{owner:0,shops:0,district:0}]));
+await put(s);
+await db.query("delete from doodly.city_presence where code=$1",[code]);
+await db.exec('select doodly.city_tick()');
+s=await act('sync');assert.equal(s.assisted,0);assert.equal(s.lots[1].shops,1);
+await put(s);
+await db.exec('select doodly.city_tick()');
+assert.equal((await db.query('select state from doodly.city40_rooms where code=$1',[code])).rows[0].state.phase,'roll');
+console.log('City Tour worker, friend invitations, career, rewards, 2v2, debt, counteroffer and reconnection verified');
 }finally{await db.close()}

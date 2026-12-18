@@ -2,15 +2,15 @@
 <html lang="vi"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cờ tỷ phú • Doodly</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/games.css">
-<link rel="stylesheet" href="/atlas.css"><link rel="stylesheet" href="/gala.css"><link rel="stylesheet" href="/market.css"></head><body>
+<link rel="stylesheet" href="/atlas.css"><link rel="stylesheet" href="/gala.css"><link rel="stylesheet" href="/market.css"><link rel="stylesheet" href="/city-tour.css"></head><body>
 <header><a class="logo" href="/">doodly<span>.</span></a><a href="/">← Kho game</a><button id="help">Luật chơi</button><button id="account">Đăng nhập</button></header>
 <main id="setup">
   <div class="galaTitle">
     <svg viewBox="0 0 120 62" width="82" aria-hidden="true"><path d="M13 18L39 36 60 5 81 36 107 18 95 52H25Z" fill="#ffbd41" stroke="#fff2a3" stroke-width="3"/><path d="M24 50L14 19 50 48 60 5 72 48 107 18 95 50Z" fill="#ec721e"/><path d="M24 55H96" stroke="#fff0a1" stroke-width="6" stroke-linecap="round"/><path d="M60 25L68 36 60 46 52 36Z" fill="#76f9f5"/><g fill="#fff1ab"><circle cx="13" cy="17" r="5"/><circle cx="60" cy="6" r="5"/><circle cx="107" cy="17" r="5"/></g></svg>
-    <h1>Cờ tỷ phú</h1><b>✦ &nbsp; ĐÊM HỘI THÀNH PHỐ &nbsp; ✦</b>
+    <h1>Cờ tỷ phú</h1><b>✦ &nbsp; HÀNH TRÌNH VIỆT NAM &nbsp; ✦</b>
   </div>
   <p class="festivalLead">Săn sao nhận 120 xu · Dùng vé để tự chọn điểm đến</p>
-  <div class="modes"><button id="localMode" aria-pressed="true">Chung máy</button><button id="netMode" aria-pressed="false">Online · 2–4 người</button></div>
+  <button id="careerBtn" type="button">Hồ sơ · Xếp hạng · Lời mời</button><div class="modes"><button id="localMode" aria-pressed="true">Chung máy</button><button id="netMode" aria-pressed="false">Online · 2–4 người</button></div>
   <section id="online" hidden>
     <label for="nickname">Tên của bạn</label>
     <input id="nickname" placeholder="Nhập tên để chơi" maxlength="24" autocomplete="nickname">
@@ -23,6 +23,7 @@
     <h3>Tạo phòng mới</h3>
   </section>
   <form id="newGame">
+    <div class="tourOptions"><label>Chế độ<select id="variant"></select></label><label>Trình độ bot<select id="difficulty"><option value="easy">Dễ</option><option selected value="normal">Vừa</option><option value="hard">Khó</option></select></label></div><p id="variantDesc"></p>
     <fieldset><legend>Chọn thành phố · 40 ô</legend>
       <div class="choices">
         <label class="map"><input type="radio" name="city" value="sg" checked>
@@ -38,7 +39,11 @@
       <label>Số vòng<input type="number" id="limit" min="1" max="100" value="20" required><small>1 – 100 vòng</small></label>
       <label>Mỗi lượt<input type="number" id="startTime" min="15" max="300" value="90" required><small>15 – 300 giây</small></label>
     </div>
-    <div id="seats"></div>
+    <details class="graphics"><summary>Góc nhìn và đồ họa</summary><div class="tourOptions">
+<label>Đồ họa<select id="quality"><option value="balanced">Cân bằng</option><option value="high">Cao</option><option value="low">Tiết kiệm</option></select></label>
+<label>Camera<select id="cinema"><option value="on">Bám quân</option><option value="off">Tự do</option></select></label>
+<label>Thời tiết<select id="weather"><option value="auto">Tự động</option><option value="rain">Mưa</option><option value="clear">Trời quang</option></select></label></div></details>
+<div id="seats"></div>
     <button id="begin" class="primary">Bắt đầu chơi →</button>
     <button id="resume" type="button" hidden>Tiếp tục ván đã lưu</button>
     <p id="notice" role="status"></p>
@@ -58,7 +63,7 @@
     </div>
       <button id="applyPrefs">Lưu cài đặt</button><span id="prefInfo" role="status"></span>
     </form>
-    <div id="guests"></div><button id="addBot" hidden>＋ Thêm bot</button>
+    <div id="guests"></div><button id="inviteFriend" hidden>Mời bạn Doodly</button><button id="addBot" hidden>＋ Thêm bot</button>
     <p id="waiting"></p>
     <button id="start" class="primary">Bắt đầu ván</button><button id="leave">Rời phòng</button>
   </div>
@@ -69,15 +74,15 @@
   <div id="tools3d">
     <button id="mode3d">Bản 2D</button><button id="spinLeft" aria-label="Xoay trái">↶</button><button id="spinRight" aria-label="Xoay phải">↷</button><button id="tilt">Nhìn từ trên</button><button id="sun">Ban đêm</button><button id="audioBtn">Bật âm</button>
   </div>
-  <nav id="finance"><button id="buildings">Xây nhà</button><button id="bank">Ngân hàng</button><button id="trade">Giao dịch</button><button id="sideToggle" aria-expanded="false">Người chơi</button></nav>
+  <nav id="finance"><button id="support" hidden>Hỗ trợ 100</button><button id="buildings">Xây nhà</button><button id="bank">Ngân hàng</button><button id="trade">Giao dịch</button><button id="sideToggle" aria-expanded="false">Người chơi</button></nav>
   <section id="roomChat" hidden aria-label="Chat trong ván">
     <div><strong id="chatTitle">Chat trong ván</strong></div>
     <div id="chatList" role="log"></div>
-    <form id="chatForm"><input id="chatText" maxlength="180" autocomplete="off" required placeholder="Nhắn trong ván…" aria-label="Tin nhắn"><button class="primary">Gửi</button></form>
+    <div id="reactions"></div><form id="chatForm"><input id="chatText" maxlength="180" autocomplete="off" required placeholder="Nhắn trong ván…" aria-label="Tin nhắn"><button class="primary">Gửi</button></form>
     <small id="chatInfo" role="status"></small>
   </section>
   <div class="layout">
-    <div id="world" hidden><div id="scene"></div><div id="balances"></div><small id="orbitHint">Kéo ngang để xoay · Kéo dọc để nghiêng</small><div id="dock"></div></div><div id="frame"><section id="board" aria-label="Bàn cờ">
+    <div id="world" hidden><div id="scene"></div><div id="balances"></div><div class="modeBadge"><span id="variantTag"></span> <span id="rushTime" hidden></span></div><small id="orbitHint">Kéo ngang để xoay · Kéo dọc để nghiêng</small><div id="dock"></div></div><div id="frame"><section id="board" aria-label="Bàn cờ">
       <div class="middle">
         <div id="view"></div><strong id="nowAt"></strong>
         <div id="action" aria-live="polite"></div>
@@ -136,13 +141,15 @@
   <p><b>Chat</b> · Khung chat luôn hiện, giữ 40 tin gần nhất. Lịch sử được xóa khi cả phòng về sảnh chờ. Online chỉ người trong phòng đọc được. Khi chơi chung máy, người đang hành động đứng tên tin nhắn.</p>
   <p><b>Đấu giá</b> · Người vừa dừng đi trước, sau đó lần lượt theo thứ tự ghế. Tăng ít nhất 10 xu, không vượt số dư. Bỏ cuộc không được quay lại. Người trả cao nhất nhận ô, nếu tất cả bỏ cuộc ô vẫn trống. Lượt trở về người mở phiên.</p>
   <p><b>Ngân hàng</b> · Thế chấp nhận nửa giá gốc, chuộc trả khoản vay cộng 10%. Ô thế chấp không thu thuê, không tính vào bộ, không được xây hay giao dịch. Tổng tài sản trừ số xu phải chuộc.</p>
-  <p><b>Giao dịch</b> · Trước khi tung hoặc sau khi xử lý ô, chọn đối tác rồi mua, bán hoặc đổi mỗi bên một ô kèm xu bù chênh lệch. Mỗi bên phải giao ít nhất một ô hoặc xu. Công trình chuyển theo đất. Đối tác có thể từ chối. Khi chơi chung máy, chuyển máy cho người được nêu tên để xác nhận.</p>
+  <p><b>Giao dịch</b> · Trước khi tung hoặc sau khi xử lý ô, chọn đối tác rồi mua, bán hoặc đổi nhiều ô cùng lúc kèm xu bù chênh lệch. Mỗi bên phải giao ít nhất một ô hoặc xu. Công trình chuyển theo đất. Hai bên được trả giá lại tối đa 4 lần. Khi chơi chung máy, chuyển máy cho người được nêu tên để xác nhận.</p>
   <p><b>Giao thông</b> · Mua ga hoặc bến giá 200. Có 1, 2, 3 hoặc 4 tuyến thì mỗi tuyến thu 30, 60, 120 hoặc 240 xu. Không xây trên tuyến.</p>
   <p><b>Sự kiện</b> · Lễ hội tặng 150. Thuế và phí trừ 100. Đến ô Cơ hội (5, 25, 37) hoặc Khí vận (15, 17, 35), bấm Rút lá bài để lật thẻ. Dùng Xem lại lá bài để đọc 8 thẻ gần nhất. Mỗi bộ có 10 sự kiện rút ngẫu nhiên, có thể lặp lại. Thẻ ra tù được giữ đến khi dùng. Xem lại không áp dụng hiệu ứng lần nữa. Chạm vào ô để xem chi tiết. Số dưới ô là giá mua, chuyển thành giá thuê khi đã có chủ.</p>
   <p><b>Thắng ván</b> · Nếu đã thế chấp hết mà vẫn thiếu xu thì trả hết tiền mặt, trả đất về bàn và bị loại. Người cuối cùng trụ lại thắng. Hết số vòng, cộng tiền mặt, giá mua và chi phí xây dựng. Bằng điểm cùng thắng.</p>
-  <p><b>Online</b> · Chủ phòng có thể thêm hoặc gỡ bot trước khi chơi, tối đa 4 ghế gồm cả bot. Hết giờ sẽ tự chuyển lượt, thẻ chưa rút được xử lý trước. Đồng hồ chính tạm dừng khi đấu giá hoặc chờ giao dịch. Mỗi người có một lượt riêng để phản hồi, quá giờ tính là bỏ đấu giá hoặc từ chối đề nghị. Có người rời ván sẽ hủy phiên đấu giá. Dùng cùng trình duyệt để trở lại. Phòng hết hạn sau 24 giờ không hoạt động.</p>
+  <p><b>Trả nợ</b> · Nếu thiếu tiền, chọn tài sản để bán từng cấp nhà hoặc thế chấp. Ngân hàng tự xử lý phần còn lại khi hết giờ.</p>
+  <p><b>Chế độ</b> · Cổ điển chơi đến khi còn một người. Tốc chiến so tài sản sau 12 phút. Đại gia nhân đôi giá đất, xây và thuê. Hỗn loạn đổi hệ số thuê mỗi vòng. Đồng đội ghép ghế 1 và 3 đấu ghế 2 và 4, miễn thuê nội bộ, cho phép hỗ trợ 100 xu và cộng tài sản đội.</p>
+  <p><b>Online</b> · Chủ phòng có thể thêm hoặc gỡ bot trước khi chơi, tối đa 4 ghế gồm cả bot. Hết giờ sẽ tự chuyển lượt, thẻ chưa rút được xử lý trước. Đồng hồ chính tạm dừng khi đấu giá hoặc chờ giao dịch. Mỗi người có một lượt riêng để phản hồi, quá giờ tính là bỏ đấu giá hoặc từ chối đề nghị. Có người rời ván sẽ hủy phiên đấu giá. Sau 18 giây mất kết nối, bot có thể đi thay. Dùng lại tài khoản hoặc trình duyệt cũ để lấy lại ghế. Phòng hết hạn sau 24 giờ không hoạt động.</p>
   <form method="dialog"><button class="primary">Đã hiểu</button></form>
 </dialog>
 <dialog id="detail"><h2></h2><p></p><form method="dialog"><button>Đóng</button></form></dialog>
 <script src="/config.js?v=city-1"></script><script src="/profile.js"></script><script src="/game-account.js"></script><script src="/skyline.js"></script><script src="/atlas.js"></script><script src="/ty-phu.js"></script>
-<script src="/gala.js"></script><script src="/three-city.min.js"></script><script src="/city-3d.js"></script><script src="/city-turn.js"></script><script src="/city-market.js"></script><script src="/city-hotel.js"></script><script src="/city-clock.js"></script><script src="/city-online.js"></script></body></html>
+<script src="/gala.js"></script><script src="/three-city.min.js"></script><script src="/city-3d.js"></script><script src="/city-turn.js"></script><script src="/city-market.js"></script><script src="/city-hotel.js"></script><script src="/city-clock.js"></script><script src="/city-tour.js"></script><script src="/city-online.js"></script></body></html>

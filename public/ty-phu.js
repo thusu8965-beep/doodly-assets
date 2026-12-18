@@ -56,6 +56,14 @@ const key = 'doodly.city.v2';
 let game;
 let onlineRoom = null;
 let timer;
+const tourMaps={
+ dn:['Đà Nẵng','Ga Đà Nẵng|Cảng Tiên Sa|Bến Sông Hàn|Ga Hải Vân','Nam Ô|Hòa Khánh|Thanh Khê|Chợ Cồn|Hải Châu|Chợ Hàn|Thuận Phước|Sơn Trà|Bãi Bụt|An Hải|Mân Thái|Mỹ An|Cầu Rồng|Cầu Tình Yêu|Bạch Đằng|Non Nước|Ngũ Hành Sơn|Hòa Hải|Bà Nà|Suối Mơ|Cầu Vàng|Mỹ Khê|Phạm Văn Đồng|Bán đảo Sơn Trà','Cầu Rồng · Biển Mỹ Khê','🌉'],
+ dl:['Đà Lạt','Ga Đà Lạt|Ga Trại Mát|Bến Tuyền Lâm|Ga Cáp Treo','Đa Phú|Đồi Chè|Cầu Đất|Trại Mát|Hồ Than Thở|Đồi Thông|Cam Ly|Thác Voi|Prenn|Mộng Mơ|Thung Lũng Vàng|Đồi Cù|Hồ Xuân Hương|Lâm Viên|Yersin|Dinh Bảo Đại|Nhà Thờ Con Gà|Chợ Đêm|Đường Hầm Đất Sét|Tuyền Lâm|Trúc Lâm|Langbiang|Đỉnh Pinhatt|Đồi Robin','Hồ Xuân Hương · Rừng thông','🌲'],
+ ha:['Hội An','Bến Bạch Đằng|Cửa Đại|Bến Hoài|Bến Cẩm Kim','Cẩm Hà|Trà Quế|Thanh Hà|Cẩm Châu|Cẩm Nam|Cẩm An|Cẩm Kim|Kim Bồng|Duy Vinh|Bảy Mẫu|Cẩm Thanh|An Bàng|Phan Bội Châu|Hoàng Diệu|Nguyễn Thái Học|Trần Phú|Tấn Ký|Phùng Hưng|Chùa Cầu|Minh An|Sông Hoài|Chợ Đêm|An Hội|Cù Lao Chàm','Phố đèn lồng · Sông Hoài','🏮'],
+ pq:['Phú Quốc','Bến Hàm Ninh|Cảng An Thới|Ga Hòn Thơm|Cảng Bãi Vòng','Cửa Cạn|Gành Dầu|Rạch Vẹm|Bãi Thơm|Đá Bàn|Suối Tranh|Ông Lang|Dương Đông|Dinh Cậu|Hàm Ninh|Bãi Vòng|Suối Đá|An Thới|Hòn Mây Rút|Hòn Móng Tay|Bãi Trường|Bãi Dài|Cửa Lấp|Bãi Khem|Bãi Sao|Hòn Gầm Ghì|Hòn Thơm|Cầu Hôn|Thị Trấn Hoàng Hôn','Cáp treo · Đảo ngọc','🏝️'],
+ vn:['Việt Nam','Ga Hà Nội|Cảng Đà Nẵng|Ga Sài Gòn|Bến Cần Thơ','Hà Giang|Sa Pa|Mộc Châu|Hạ Long|Cát Bà|Ninh Bình|Hà Nội|Hải Phòng|Bắc Ninh|Phong Nha|Huế|Đà Nẵng|Hội An|Quy Nhơn|Nha Trang|Buôn Ma Thuột|Đà Lạt|Mũi Né|Sài Gòn|Vũng Tàu|Tây Ninh|Cần Thơ|Cà Mau|Phú Quốc','Hành trình Bắc – Nam','🗺️']
+};
+for(const [id,[name,stops,places]] of Object.entries(tourMaps))cities[id]={name,stops:stops.split('|'),places:places.split('|')};
 let saved;
 try {
   saved = JSON.parse(localStorage.getItem(key));
@@ -68,7 +76,7 @@ function avatarFile(i) {
   return Number.isInteger(id)&&avatarFiles[id]||faces[i];
 }
 function portrait(i) {
-  return '<img class="avatar" alt="" src="/avatars/'+avatarFile(i)+'.webp" style="--player:'+colors[i]+'">';
+  return '<img class="avatar'+(game?.players[i]?.perk>=100?' goldFrame':'')+'" alt="" src="/avatars/'+avatarFile(i)+'.webp" style="--player:'+colors[i]+'">';
 }
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -102,14 +110,15 @@ function seats() {
   };
   $('count').onchange();
 }
-function makeTiles(city) {
+function makeTiles(city,mode) {
+  const mult=mode==='rich'?2:1;
   const special={0:'Xuất phát',10:'Nhà tù',20:'Lễ hội',30:'Vào tù',7:'Thuế đất',27:'Phí đô thị'};
   let n=0;
   return Array.from({length:40},(_,i)=>{
-    if (i%10===3) return {name:city.stops[Math.floor(i/10)],price:200,group:8,owner:null,shops:0};
+    if (i%10===3) return {name:city.stops[Math.floor(i/10)],price:200*mult,group:8,owner:null,shops:0};
     if (special[i] || [5,7].includes(i%10)) return {name:special[i]||(fortuneAt(i)?'Khí vận':'Cơ hội')};
     const group=Math.floor(n/3);
-    return {name:city.places[n++],price:100+40*group,group,owner:null,shops:0};
+    return {name:city.places[n++],price:(100+40*group)*mult,group,owner:null,shops:0};
   });
 }
 function player() {return game.players[game.turn];}
@@ -119,8 +128,9 @@ function owned(t) {
 }
 function rent(t,level=t.shops) {
   if(t.pledged)return 0;
-  if(t.group===8) return 30 * 2**Math.max(0,owned(t)-1);
-  return t.price/5 * ((owned(t)===3?2:1)+(level===5?14:2*level));
+  const rate=(game.factor||100)/100;
+  if(t.group===8)return Math.floor(rate*(game.mode==='rich'?60:30)*2**Math.max(0,owned(t)-1));
+  return Math.floor(rate*t.price/5*((owned(t)===3?2:1)+(level===5?14:2*level)));
 }
 function buildReason(t){
   if(t.group===8)return 'Không xây trên ga hoặc bến';
@@ -140,9 +150,16 @@ function record(message) {
   game.log.unshift(player().name+' · '+message);
   game.log.length = Math.min(game.log.length, 8);
 }
-function pay(amount, owner) {
+function pay(amount, owner,auto=false) {
   const p = player();
   const lots=game.tiles.filter(t=>t.owner===game.turn&&!t.pledged).sort((a,b)=>a.price-b.price);
+  if(game.tour&&!auto&&!p.bot&&amount>p.cash&&lots.length){
+    game.deadline=Date.now()+(game.seconds??90)*1000;
+    game.debt=amount-p.cash;game.creditor=owner??-1;game.phase='debt';
+    if(owner!==undefined)game.players[owner].cash+=p.cash;
+    game.payment={id:(game.payment?.id||0)+1,from:game.turn,to:owner??-1,amount:p.cash};
+    p.cash=0;record('Còn nợ '+game.debt+' xu');return;
+  }
   for(const t of lots){
     while(t.shops>0&&p.cash<amount){
       t.shops--;p.cash+=t.price/4;
@@ -194,7 +211,7 @@ function travelOptions(){
     section.replaceChildren();
     for(let step=1;step<=6;step++){
       const index=(p.pos+step)%40,t=game.tiles[index],button=element('button','');
-      const effect=t.price?(t.owner===null?'Mua '+t.price:t.owner===game.turn?'Đất của bạn':'Thuê '+rent(t)):
+      const effect=t.price?(t.owner===null?'Mua '+t.price:t.owner===game.turn?'Đất của bạn':sameTeam(game.turn,t.owner)?'Đồng đội · Miễn thuê':'Thuê '+rent(t)):
         ({0:'+200',7:'−100',10:'Thăm tù',20:'+150 và 1 vé',27:'−100',30:'Vào tù'})[index]||'Rút thẻ';
       const bonus=(p.pos+step>40?200:0)+(starAt(index)?120:0);
       button.append(element('b','+'+step+'  '+t.name),element('span',(bonus?'★ +'+bonus+' · ':'')+effect));
@@ -217,7 +234,8 @@ function arrive() {
     else if(t.owner===null || t.owner===game.turn) {
       if(t.owner===null || (t.shops<capacity(t) && p.cash>=cost())) game.phase='offer';
       record(t.name+' · '+(game.phase==='offer'?'Thuê '+rent(t)+' xu':buildReason(t)||'Không đủ xu'));
-    } else {
+    } else if(sameTeam(game.turn,t.owner))record('Đồng đội · Miễn tiền thuê');
+    else {
       record(t.name+' · Trả '+rent(t)+' xu cho '+game.players[t.owner].name);
       pay(rent(t),t.owner);
     }
@@ -298,7 +316,7 @@ function move() {
         game.phase='end';record('Chưa đổ đôi · Còn '+p.jail+' lần thử');
         render();return;
       }
-      record('Lần thứ ba · Nộp 50 xu ra tù');pay(50);
+      record('Lần thứ ba · Nộp 50 xu ra tù');pay(50,undefined,true);
       if(p.out){
         if(game.players.filter(q=>!q.out).length===1){game.phase='over';render();return;}
         return next();
@@ -326,12 +344,21 @@ function invest() {
   render();
 }
 function next() {
+  delete game.built;
+  if(teamOver()){game.phase='over';return render();}
   game.deadline=Date.now()+(game.seconds??90)*1000;
   if(!game.doubles || player().out) {
     game.doubles=0;
     do {
       game.turn=(game.turn+1)%game.players.length;
-      if(!game.turn && ++game.round>game.limit) {
+      if(!game.turn){
+        game.round++;
+        if(game.mode==='chaos'){
+          game.factor=[50,75,125,150,200][Math.floor(Math.random()*5)];
+          game.log.unshift('Biến động · Thuê '+game.factor+'%');
+        }
+      }
+      if(!game.turn&&!['classic','rush'].includes(game.mode)&&game.round>game.limit) {
         game.round=game.limit;
         game.phase='over';
         render();
@@ -439,7 +466,7 @@ function offerText(){
   if(t.owner!==null)return (t.shops===4?'Nâng khách sạn tại ':'Xây nhà tại ')+t.name+'? · Thuê '+rent(t)+' → '+rent(t,t.shops+1)+' xu';
   const count=game.tiles.filter(x=>x.owner===game.turn&&!x.pledged&&x.group===t.group).length+1;
   if(player().cash<t.price)return t.name+' · Thiếu '+(t.price-player().cash)+' xu · Có thể bỏ qua';
-  const after=t.group===8?30*2**(count-1):rent(t)*(count===3?2:1);
+  const after=t.group===8?Math.floor((game.mode==='rich'?60:30)*(game.factor||100)/100*2**(count-1)):rent(t)*(count===3?2:1);
   const bonus=t.group===8?count+' tuyến · ':count===3?'Đủ bộ · ':'';
   return (t.group===8?'Mua tuyến ':'Mua đất ')+t.name+'? · '+bonus+'Thuê '+after+' xu · Còn '+(player().cash-cost())+' xu sau mua';
 }
@@ -447,8 +474,9 @@ function controls() {
   const p=player(), box=$('action');
   box.replaceChildren();
   if(marketControls())return;
+  if(game.phase==='debt')return debtControls();
   if(game.phase==='over') {
-    const scores=game.players.map((p,i)=>p.out?-1:assets(i));
+    const scores=game.players.map((p,i)=>teamScore(i));
     const best=Math.max(...scores);
     const winners=game.players.filter((p,i)=>scores[i]===best);
     box.append(element('h3',winners.map(p=>p.name).join(' & ')+' thắng!'),element('p',best+' xu tài sản'));
@@ -476,7 +504,10 @@ function controls() {
     else action('Rút lá bài',drawChance);
   }
   else if(p.bot) {
-    const choose=game.phase==='offer' && p.cash>=cost()+100;
+    if(game.phase==='roll'&&game.skill==='hard'&&!game.built){
+      timer=setTimeout(()=>{if(!localBotStep()){game.built=true;render();}},700);return;
+    }
+    const choose=game.phase==='offer' && p.cash>=cost()+botReserve(land());
     const target=[1,2,3,4,5,6].find(step=>{
       const pos=(p.pos+step)%40,t=game.tiles[pos];
       return starAt(pos)&&(t.owner===null||t.owner===game.turn);
@@ -499,7 +530,8 @@ function render() {
     chip.onclick=()=>$('board').querySelectorAll('.tile')[i].click();
     return chip;
   }));
-  $('round').textContent='Vòng '+game.round+'/'+game.limit;
+  $('round').textContent='Vòng '+game.round+(['classic','rush'].includes(game.mode)?'':'/'+game.limit);
+  tourStatus();
   drawBoard();
   $('players').replaceChildren();
   $('balances').replaceChildren();
@@ -513,7 +545,7 @@ function render() {
     $('players').append(row);
     const chip=element('button','',i===marketActor()?'current':'');
     chip.style.setProperty('--seat',colors[i]);
-    chip.append(element('span','P'+(i+1)+' · '+p.name),element('b',p.out?'Đã loại':(p.jail?'🔒 ':p.pardons?'🗝 ':'')+p.cash+' xu'));
+    chip.append(element('span',(game.mode==='team'?(i%2?'B':'A'):'P')+(i+1)+' · '+p.name),element('b',p.out?'Đã loại':(p.jail?'🔒 ':p.pardons?'🗝 ':'')+p.cash+' xu'));
     chip.onclick=()=>$('sideToggle').click();
     $('balances').append(chip);
   });
@@ -537,7 +569,7 @@ function render() {
 }
 function openBoard() {
   // Refresh special spaces in older saves without touching any owned property.
-  const template=makeTiles(cities[game.city]);
+  const template=makeTiles(cities[game.city],game.mode);
   game.tiles.forEach((t,i)=>{if(!t.price)t.name=template[i].name;});
   const arriving=onlineRoom&&$('roomChat').parentNode===$('lobby');
   $('play').append($('roomChat'));
@@ -578,7 +610,7 @@ $('newGame').onsubmit=event=>{
   event.preventDefault();
   const city=new FormData(event.target).get('city');
   if(!$('online').hidden) {
-    enterRoom('create',{city,...roomPreferences(false)});
+    enterRoom('create',{city,...roomPreferences(false),...tourOptions()});
     return;
   }
   const players=Array.from($('seats').children).filter(row=>!row.hidden).map((row,i)=>{
@@ -591,7 +623,8 @@ $('newGame').onsubmit=event=>{
     return;
   }
   if(saved && !confirm('Bắt đầu ván mới sẽ thay ván đã lưu. Tiếp tục?')) return;
-  game={version:2,second:0,doubles:0,city,players,tiles:makeTiles(cities[city]),turn:0,round:1,...roomPreferences(false),phase:'roll',die:0,log:[],message:'Tung xúc xắc để bắt đầu'};
+  if($('variant').value==='team'&&players.length!==4){$('notice').textContent='Cần đủ 4 người cho chế độ đồng đội';return;}
+  game={...tourOptions(),until:Date.now()+720000,factor:100,version:2,second:0,doubles:0,city,players,tiles:makeTiles(cities[city],$('variant').value),turn:0,round:1,...roomPreferences(false),phase:'roll',die:0,log:[],message:'Tung xúc xắc để bắt đầu'};
   $('notice').textContent='';
   openBoard();
 };

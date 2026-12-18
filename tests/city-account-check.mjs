@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto';
 const first=randomBytes(32).toString('hex'),second=randomBytes(32).toString('hex');
 let room='';
 async function request(op,token,member,args={}) {
-  const res=await fetch('http://127.0.0.1:3297/rest/v1/rpc/doodly_city40_action',{
+  const res=await fetch('http://127.0.0.1:3308/rest/v1/rpc/doodly_city40_action',{
     method:'POST',headers:{'Content-Type':'application/json',...(member?{Authorization:'Bearer local-demo'}:{})},
     body:JSON.stringify({op,token,room,args})
   });

@@ -10,6 +10,7 @@ function match(city='sg') {
   const evaluate=code=>vm.runInContext(code,ctx);
   evaluate(source.slice(0,source.lastIndexOf('\nseats();')));
   evaluate(readFileSync(new URL('../public/city-market.js',import.meta.url),'utf8').split('function marketButton(')[0]);
+  evaluate(readFileSync(new URL('../public/city-tour.js',import.meta.url),'utf8').split('function tourOptions(')[0]);
   evaluate(`render=()=>{};
     game={city:'${city}',tiles:makeTiles(cities.${city}),doubles:0,turn:0,round:1,limit:20,
       players:['A','B'].map(name=>({name,pos:0,cash:1500,out:false})),log:[]};
@@ -21,7 +22,7 @@ function match(city='sg') {
     }`);
   return evaluate;
 }
-for (const city of ['sg','hn']) test(city+' has 40 spaces and eight complete districts',()=>{
+for (const city of ['sg','hn','dn','dl','ha','pq','vn']) test(city+' has 40 spaces and eight complete districts',()=>{
   const run=match(city);
   assert.equal(run('game.tiles.length'),40);
   assert.equal(run('game.tiles.filter(t=>t.group===8).length'),4);
@@ -196,4 +197,31 @@ test('all 20 card effects are resolved once with the original draw location',()=
     assert.equal(r('player().tickets'),i===6?4:[9,16].includes(i)?3:2);
     assert.equal(r('game.players[1].cash'),i===17?1550:1500);
   }
+});
+
+test('City Tour trades multiple lots, reverses counteroffer and settles cash',()=>{
+  const run=match();
+  run("game.phase='roll';game.tiles[1].owner=game.tiles[2].owner=0;game.tiles[4].owner=1;marketAction('propose',{give:[1,2],take:[4],actor:1,cash:0})");
+  run("marketAction('counter',{give:[4],take:[1,2],actor:0,cash:50});marketAction('accept')");
+  assert.equal(run('[game.tiles[1].owner,game.tiles[2].owner,game.tiles[4].owner,player().cash].join()'),'1,1,0,1550');
+});
+test('City Tour manual debt, rent and automatic settlement',()=>{
+  const run=match();
+  run('game.tour=true;player().cash=10;game.tiles[1].owner=0;game.tiles[1].shops=1;pay(75,1)');
+  assert.equal(run('game.debt'),65);
+  run("settleDebt('sell',1);settleDebt('pledge',1)");
+  assert.equal(run('player().cash'),10);
+  assert.equal(run('game.players[1].cash'),1575);
+  assert.equal(run('game.phase'),'end');
+  run("game.tiles[2].owner=0;pay(45,1);settleDebt('liquidate')");
+  assert.equal(run('player().cash'),15);
+});
+test('Team support, rich prices and bot construction',()=>{
+  const run=match();
+  run("game.mode='team';game.players.push({...player()},{...player()});helpTeam()");
+  assert.equal(run('game.players[2].cash'),1600);
+  assert.equal(run('teamScore(0)'),3000);
+  assert.equal(run("makeTiles(cities.dn,'rich')[1].price"),200);
+  run("game.skill='hard';game.phase='roll';for(const i of [1,2,4])game.tiles[i].owner=0;localBotStep()");
+  assert.equal(run("game.tiles[1].shops"),1);
 });
