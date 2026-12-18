@@ -131,7 +131,7 @@ window.cityCeremony=(()=>{
       return;
     }
     celebrated=game;
-    const rows=game.players.map((p,i)=>({name:p.name,i,total:p.out?-1:assets(i)})).sort((a,b)=>b.total-a.total);
+    const rows=game.players.map((p,i)=>({name:p.name,i,total:teamScore(i)})).sort((a,b)=>b.total-a.total);
     $('awardTitle').textContent='✦  NHÀ VÔ ĐỊCH  ·  '+cities[game.city].name.toUpperCase()+'  ✦';
     $('winnerName').textContent=rows.filter(p=>p.total===rows[0].total).map(p=>p.name).join(' & ');
     $('scores').replaceChildren(...rows.map(p=>{
@@ -145,6 +145,7 @@ window.cityCeremony=(()=>{
     $('again').onclick=()=>onlineRoom?sendAction('rematch'):setup();
     $('quitRoom').hidden=!onlineRoom;
     $('quitRoom').onclick=()=>exitOnline();
+    tourFinale(rows);
     $('ceremony').showModal();
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       for(let i=0;i<55;i++){

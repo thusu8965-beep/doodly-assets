@@ -15,6 +15,7 @@ let editingRoom;
 function drawPreferences(){
   const host=onlineRoom.me===0;
   $('hostPrefs').hidden=!host;
+  $('hostRounds').parentNode.hidden=['classic','rush'].includes(game.mode);
   $('addBot').hidden=!host||game.players.length>=4;
   if(!host){editingRoom=null;return;}
   const key=onlineRoom.code+'-'+(game.matchId||0);
@@ -71,10 +72,12 @@ window.turnClockUI=(()=>{
   function timeout(){
     clearTimeout(timer);
     for(const modal of document.querySelectorAll('dialog[open]'))modal.close();
+    if(game.phase==='debt'){settleDebt('liquidate');return;}
     if(game.market)return marketAction(game.phase==='auction'?'pass':'reject');
     const who=game.turn;
     if(game.phase==='draw'){
       drawChance();
+      if(game.phase==='debt')settleDebt('liquidate');
       if(game.phase==='over'||who!==game.turn)return;
       $('chanceDialog').close();
     }
@@ -83,7 +86,14 @@ window.turnClockUI=(()=>{
     next();
   }
   setInterval(()=>{
-    if(!game||$('play').hidden||game.phase==='over'||!game.deadline||paint()>0||game.phase==='move')return;
+    if(!game||$('play').hidden||game.phase==='over'||!game.deadline)return;
+    const end=game.mode==='rush'?Math.max(0,Math.ceil((game.until-Date.now()-(onlineRoom?offset:0))/1000)):null;
+    if(end!==null)$('rushTime').textContent='⏱ '+Math.floor(end/60)+':'+String(end%60).padStart(2,'0');
+    if((paint()>0&&end!==0)||game.phase==='move')return;
+    if(!onlineRoom&&end===0){
+      for(const d of document.querySelectorAll('dialog[open]'))d.close();
+      game.phase='over';delete game.market;render();return;
+    }
     if(!onlineRoom)return timeout();
     if(!busy&&Date.now()>=retryAt){
       retryAt=Date.now()+900;

@@ -48,6 +48,7 @@ function resetCityChat(){
 }
 function receiveChat(data){
   if(!data.chat||data.seq<chatSeq)return;
+  if(data.seq>chatSeq&&data.chat.length)window.cityView?.react?.(data.chat[0].seat,data.chat[0].text);
   chatSeq=data.seq;
   chatRows=data.chat;
   const list=$('chatList');

@@ -3,11 +3,11 @@
 function settlement(t){return t.price*11/20;}
 function marketActor(){return game.market?.actor??game.turn;}
 function tradeOK(m){
-  const from=game.turn,to=m.actor;
-  const eligible=(id,seat)=>id===null||(Number.isInteger(id)&&game.tiles[id]?.owner===seat&&!game.tiles[id].pledged);
+  const from=m.sender??game.turn,to=m.actor,give=listLots(m.give),take=listLots(m.take);
+  const ok=(ids,seat)=>new Set(ids).size===ids.length&&ids.every(i=>Number.isInteger(i)&&game.tiles[i]?.owner===seat&&!game.tiles[i].pledged);
   return Number.isInteger(to)&&to!==from&&game.players[to]&&!game.players[to].out&&
     Number.isInteger(m.cash)&&m.cash<=game.players[from].cash&&-m.cash<=game.players[to].cash&&
-    eligible(m.give,from)&&eligible(m.take,to)&&(m.give!==null||m.cash>0)&&(m.take!==null||m.cash<0);
+    ok(give,from)&&ok(take,to)&&(give.length>0||m.cash>0)&&(take.length>0||m.cash<0);
 }
 function marketAction(op,args={}){
   if(onlineRoom)return sendAction(op,args);
@@ -53,14 +53,16 @@ function marketAction(op,args={}){
     record((t.pledged?'Thế chấp ':'Chuộc ')+t.name+' · '+(delta>0?'+':'')+delta+' xu');
     if(game.phase==='offer'&&t===land())game.phase='end';
   }else if(op==='propose'&&['roll','end'].includes(game.phase)&&tradeOK(args)){
-    game.market={...args,resume:game.phase};
+    game.market={...args,sender:seat,rounds:0,resume:game.phase};
     game.phase='trade';record('Đề nghị giao dịch với '+game.players[args.actor].name);
+  }else if(op==='counter'&&game.phase==='trade'&&m.rounds<4&&tradeOK({...args,sender:m.actor})){
+    game.market={...args,sender:m.actor,actor:m.sender,resume:m.resume,rounds:m.rounds+1};record('Đã trả giá');
   }else if(game.phase==='trade'&&['accept','reject','cancel'].includes(op)){
     if(op==='accept'){
       if(!tradeOK(m))return;
-      if(m.give!==null)game.tiles[m.give].owner=m.actor;
-      if(m.take!==null)game.tiles[m.take].owner=seat;
-      p.cash-=m.cash;game.players[m.actor].cash+=m.cash;
+      for(const i of listLots(m.give))game.tiles[i].owner=m.actor;
+      for(const i of listLots(m.take))game.tiles[i].owner=m.sender??seat;
+      game.players[m.sender??seat].cash-=m.cash;game.players[m.actor].cash+=m.cash;
     }
     record(op==='accept'?'Đã giao dịch với '+game.players[m.actor].name:'Đã đóng đề nghị');
     game.phase=m.resume;delete game.market;
@@ -71,12 +73,12 @@ function marketBot(){
   const m=game.market;
   if(!m)return;
   if(game.phase==='auction'){
-    const cap=Math.min(game.players[m.actor].cash-60,game.tiles[m.lot].price);
+    const cap=Math.min(game.players[m.actor].cash-60,Math.floor(game.tiles[m.lot].price*(game.skill==='easy'?.5:game.skill==='hard'&&botPriority(game.tiles[m.lot],m.actor)?1.5:1)));
     if(cap<m.high+10)return marketAction('pass');
     return marketAction('bid',{bid:Math.min(cap,m.high+30)});
   }
-  const value=i=>i===null?0:game.tiles[i].price*(1+game.tiles[i].shops/2);
-  marketAction(value(m.give)+m.cash>=value(m.take)?'accept':'reject');
+  const value=ids=>listLots(ids).reduce((sum,i)=>sum+lotValue(i),0);
+  marketAction(value(m.give)+m.cash>=value(m.take)+(game.skill==='hard'?20:game.skill==='easy'?-40:0)?'accept':'reject');
 }
 
 function lotLabel(t){
@@ -121,48 +123,49 @@ function bank(){
     row.append(detail,btn);body.append(row);
   }
 }
-function chooseTrade(){
-  const body=marketDialog('Mua bán & trao đổi');
-  const partner=element('select','');
-  partner.id='partner';partner.setAttribute('aria-label','Đối tác');
-  game.players.forEach((p,i)=>{if(i!==game.turn&&!p.out)partner.add(new Option(p.name+(p.bot?' · Máy':''),i));});
-  body.append(element('small','Chọn đối tác'),partner);
+function chooseTrade(counter=false){
+  const prev=counter?game.market:null,seat=prev?prev.actor:game.turn;
+  const body=marketDialog(prev?'Trả giá lại':'Mua bán & trao đổi');
+  const partner=element('select','');partner.id='partner';
+  game.players.forEach((p,i)=>{if(i!==seat&&!p.out)partner.add(new Option(p.name+(p.bot?' · Máy':''),i));});
+  if(prev){partner.value=prev.sender;partner.disabled=true;}
   const form=element('div','','tradeForm');
-  body.append(form);
+  body.append(element('small','Đối tác'),partner,form);
   function build(){
     const actor=Number(partner.value);
     form.replaceChildren();
-    const parties=[game.turn,actor];
-    const assets=parties.map((i,k)=>{
-      const sel=element('select','');sel.id=k?'takeLot':'giveLot';
-      const label=element('label',game.players[i].name+' giao · '+game.players[i].cash+' xu hiện có');
-      sel.add(new Option('Không giao đất',''));
-      for(const {t,i:pos} of myLots(i,true))sel.add(new Option(lotLabel(t)+' · '+t.price+' xu',pos));
-      label.append(sel);form.append(label);return sel;
+    const assets=[seat,actor].map((i,k)=>{
+      const field=element('fieldset','','lotsList');
+      field.append(element('legend',game.players[i].name+' giao · '+game.players[i].cash+' xu'));
+      for(const {t,i:pos} of myLots(i,true)){
+        const line=element('label',''),box=element('input','');box.type='checkbox';box.value=pos;
+        box.checked=!!prev&&listLots(k?prev.give:prev.take).includes(pos);
+        line.append(box,document.createTextNode(lotLabel(t)+' · '+lotValue(pos)));field.append(line);
+      }
+      form.append(field);return field;
     });
-    const payer=element('select','');payer.id='payer';payer.setAttribute('aria-label','Người trả xu');
-    for(const i of parties)payer.add(new Option(game.players[i].name+' trả',i));
-    const cash=element('input','');cash.id='tradeCash';cash.type='number';cash.min='0';cash.value='0';cash.setAttribute('aria-label','Số xu');
-    const line=element('div','','bankRow');line.append(payer,cash);
+    const payer=element('select','');payer.id='payer';
+    for(const i of [seat,actor])payer.add(new Option(game.players[i].name+' trả',i));
+    if(prev&&prev.cash>0)payer.value=actor;
+    const cash=element('input','');cash.type='number';cash.id='tradeCash';cash.min=0;cash.value=Math.abs(prev?.cash||0);
+    const row=element('div','','bankRow');row.append(payer,cash);
     const summary=element('p','');
-    const send=marketButton('Gửi đề nghị',()=>marketSubmit('propose',values()),true);
     function values(){
-      const [give,take]=assets.map(sel=>sel.value===''?null:Number(sel.value));
-      return {give,take,actor,cash:Number(cash.value)*(Number(payer.value)===game.turn?1:-1)};
+      const [give,take]=assets.map(f=>Array.from(f.querySelectorAll('input:checked'),b=>Number(b.value)));
+      return {sender:seat,actor,give,take,cash:Number(cash.value)*(Number(payer.value)===seat?1:-1)};
     }
+    const send=marketButton(prev?'Gửi giá mới':'Gửi đề nghị',()=>marketSubmit(prev?'counter':'propose',values()),true);
     function refresh(){
-      const offer=values();
-      send.disabled=!tradeOK(offer)||Number(cash.value)<0||cash.value==='';
-      summary.textContent=send.disabled?'Mỗi bên cần giao đất hoặc xu. Chỉ dùng đất chưa thế chấp và số xu đang có.':tradeText(offer);
+      send.disabled=!tradeOK(values())||!cash.checkValidity()||cash.value==='';
+      summary.textContent=send.disabled?'Mỗi bên cần giao đất hoặc xu trong khả năng thanh toán.':tradeText(values());
     }
-    form.append(element('small','Tiền thanh toán hoặc bù chênh lệch'),line,summary,send);
-    form.oninput=refresh;refresh();
+    form.append(row,summary,send);form.oninput=refresh;refresh();
   }
   partner.onchange=build;build();
 }
 function tradeText(m){
-  const part=(i,lot,cash)=>game.players[i].name+' giao '+[lot===null?'':lotLabel(game.tiles[lot]),cash>0?cash+' xu':''].filter(Boolean).join(' + ');
-  return part(game.turn,m.give,m.cash)+'\n'+part(m.actor,m.take,-m.cash);
+  const part=(i,lots,cash)=>game.players[i].name+' giao '+[...listLots(lots).map(j=>lotLabel(game.tiles[j])),cash>0?cash+' xu':''].filter(Boolean).join(' + ');
+  return part(m.sender??game.turn,m.give,m.cash)+'\n'+part(m.actor,m.take,-m.cash);
 }
 function showDeal(){
   const m=game.market,person=game.players[m.actor];
@@ -185,8 +188,9 @@ function showDeal(){
     }
   }else{
     body.append(element('p',tradeText(m),'terms'),element('small','Đất và công trình trên đó sẽ đổi chủ ngay khi chấp nhận.'));
+    if(mine&&m.rounds<4)body.append(marketButton('Trả giá lại',()=>chooseTrade(true)));
     if(mine)body.append(marketButton('Chấp nhận',()=>marketSubmit('accept'),true),marketButton('Từ chối',()=>marketSubmit('reject')));
-    else if(onlineRoom?.me===game.turn)body.append(marketButton('Rút đề nghị',()=>marketSubmit('cancel')));
+    else if(onlineRoom?.me===(m.sender??game.turn))body.append(marketButton('Rút đề nghị',()=>marketSubmit('cancel')));
   }
   if(!mine)body.append(element('p','Đang chờ '+person.name+'…'));
   if(onlineRoom?.expired)body.append(marketButton('Xử lý quá giờ',()=>marketSubmit('skip')));
@@ -227,7 +231,7 @@ function offerControls(){
   action(empty?'Đấu giá':'Bỏ qua',empty?()=>marketAction('auction'):onlineRoom?()=>sendAction('next'):next,false);
 }
 $('bank').onclick=bank;
-$('trade').onclick=chooseTrade;
+$('trade').onclick=()=>chooseTrade();
 $('sideToggle').onclick=()=>{
   const open=$('play').classList.toggle('showPanel');
   $('sideToggle').setAttribute('aria-expanded',String(open));

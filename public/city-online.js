@@ -34,7 +34,7 @@ function lockButtons(disabled) {
   for(const node of document.querySelectorAll('#setup button,#start,#leave,#back,#action button')) {
     node.disabled=disabled||node.dataset.unaffordable==='true';
   }
-  if(!disabled && onlineRoom) $('start').disabled=game.players.length<2;
+  if(!disabled && onlineRoom) $('start').disabled=game.players.length<(game.mode==='team'?4:2);
 }
 async function requestRoom(op, room, args) {
   const cfg=window.DOODLY_CONFIG;
@@ -73,8 +73,10 @@ function drawLobby() {
   }else receiveChat(onlineRoom);
   $('code').textContent=onlineRoom.code;
   $('invite').value=location.href;
-  $('settings').textContent=cities[game.city].name+' · '+(game.initialCash??1500)+' xu · '+game.limit+' vòng · '+(game.seconds??90)+' giây/lượt · '+game.players.length+'/4';
+  $('settings').textContent=cities[game.city].name+' · '+(game.initialCash??1500)+' xu · '+(game.mode==='rush'?'12 phút':game.mode==='classic'?'Không giới hạn vòng':game.limit+' vòng')+' · '+(game.seconds??90)+' giây/lượt · '+game.players.length+'/4';
   drawPreferences();
+  $('settings').textContent+=' · '+variants[game.mode||'standard'][0]+' · Bot '+({easy:'dễ',normal:'vừa',hard:'khó'}[game.skill]||'vừa');
+  $('inviteFriend').hidden=!cityAccount;
   $('guests').replaceChildren();
   game.players.forEach((p,index)=>{
     const row=element('div','','player');
@@ -89,7 +91,7 @@ function drawLobby() {
     $('guests').append(row);
   });
   $('start').hidden=onlineRoom.me!==0;
-  $('waiting').textContent=game.players.length<2?'Mời bạn hoặc thêm bot để bắt đầu.':
+  $('waiting').textContent=game.mode==='team'&&game.players.length<4?'Cần đủ 4 ghế cho trận 2v2. Mời bạn hoặc thêm bot.':game.players.length<2?'Mời bạn hoặc thêm bot để bắt đầu.':
     onlineRoom.me===0?'Bạn có thể bắt đầu hoặc chờ thêm bạn bè.':'Đang chờ chủ phòng bắt đầu…';
 }
 async function applyRoom(data) {
@@ -106,6 +108,7 @@ async function applyRoom(data) {
   }
   const previousTurn=game?.turn;
   onlineRoom=data;
+  tourConnect(data.state.channel);
   game=data.state;
   if(initial) {
     history.replaceState(null,'','?room='+data.code);
@@ -119,7 +122,7 @@ async function applyRoom(data) {
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
   }
   $('lobby').hidden=true;
-  game.tiles=makeTiles(cities[game.city]);
+  game.tiles=makeTiles(cities[game.city],game.mode);
   for(const [pos,tile] of Object.entries(game.lots)) Object.assign(game.tiles[pos],tile);
   $('back').textContent=game.phase==='over'?'Rời phòng':'Rời ván';
   if(wasWaiting) openBoard();
@@ -129,6 +132,7 @@ function returnToSetup() {
   clearTimeout(polling);
   for(const modal of document.querySelectorAll('dialog[open]'))modal.close();
   onlineRoom=null;
+  tourConnect(null);
   previousCode=null;
   try {if(!cityAccount) localStorage.removeItem(lastRoomKey);} catch {}
   history.replaceState(null,'',location.pathname);
@@ -285,6 +289,10 @@ async function initializeCity() {
     } finally {lockButtons(false);}
   }
   setMode(invitedCode!==null || !!previousCode);
+  if(cityAccount){
+    if(new URLSearchParams(location.search).has('career'))careerPanel();
+    else loadCareer();
+  }
   if(warning) showNetwork(warning);
   if(invitedCode!==null) {
     $('joinCode').value=roomCode(invitedCode);

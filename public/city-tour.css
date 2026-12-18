@@ -1,0 +1,43 @@
+.tourOptions{display:flex;gap:10px;flex-wrap:wrap;text-align:left}
+.tourOptions label{flex:1 1 120px;display:grid;gap:6px;color:#dfdcff}
+.tourOptions select{width:100%;min-width:0;color:#fff;background:#22254d;border:1px solid #605f91;padding:10px;border-radius:12px}
+#careerBtn{color:#ffe195;margin:0 auto 16px;display:block}
+#variantDesc,.graphics{color:#c6d2fa;font-size:14px;margin:8px 0 16px}
+.graphics summary{cursor:pointer;padding:10px}
+#newGame .choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#newGame .map{grid-column:span 2;min-width:0;padding:0 0 10px;display:flex;flex-direction:column;align-items:stretch;gap:4px;overflow:hidden;text-align:center;position:relative}
+#newGame .map:nth-child(n+4){grid-column:span 3}
+#newGame .map input{position:absolute;right:7px;top:7px;left:auto;z-index:1}
+#newGame .map strong{font-size:18px}
+#newGame .map small{font-size:12px;padding:0 5px}
+#newGame .map .festivalCover{display:grid;place-items:center;width:100%;height:98px;object-fit:cover;margin:0 0 4px}
+#roomChat:not([hidden]){grid-template-rows:auto minmax(0,1fr) auto auto auto}
+#reactions{display:flex;justify-content:space-between;gap:1px}
+#reactions button{padding:2px;background:none;box-shadow:none;font-size:18px;min-width:0;line-height:1.1;border:0}
+#marketBody .lotsList input{width:auto}
+.modeBadge{position:absolute;top:74px;left:40%;transform:translateX(-50%);pointer-events:none;background:#0d183cd9;color:#ffe7a5;padding:4px 12px;border-radius:18px;font-size:13px;z-index:3}
+.middle>.modeBadge{position:static;transform:none;display:inline-flex;gap:7px}
+img.avatar.goldFrame{outline:3px solid #ffc654;box-shadow:0 0 16px #ffa728}
+#rushTime{font-variant-numeric:tabular-nums}
+body[data-perk=aqua] .dicePair,body[data-perk=gold] .dicePair{filter:drop-shadow(0 0 15px #40fff5)}
+body[data-perk=gold] #careerBtn{box-shadow:0 0 0 2px #ffcf55,0 0 20px #ffac4277}
+#marketBody .lotsList label{display:flex;align-items:center;gap:8px;padding:7px}
+#marketBody .lotsList input{flex-shrink:0;accent-color:#ffbf43}
+#marketBody .lotsList{max-height:180px;overflow:auto}
+@media(max-width:980px){
+ #balances{width:min(96vw,620px);justify-content:center}
+ #balances button{min-width:0;width:23%;padding:4px}
+ #balances b{white-space:nowrap}
+ #balances span{max-width:100%}
+ #play #roomChat:not([hidden]){grid-template-rows:minmax(0,1fr) auto auto auto}
+ .modeBadge{top:183px;left:50%;white-space:nowrap}
+}
+@media(max-width:759px){
+ body:has(#play:not([hidden]) #world:not([hidden])) #play #finance:has(#support:not([hidden])) button{padding:6px 3px;font-size:9px}
+}
+@media(max-width:600px){
+ #newGame .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #newGame .choices .map{grid-column:span 1}
+ #newGame .choices .map:last-child{grid-column:span 2}
+ #newGame .map .festivalCover{height:78px}
+}
