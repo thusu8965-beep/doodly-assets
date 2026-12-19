@@ -710,6 +710,8 @@ window.cityView=(()=>{
     if(zoomed && (marker.position.x!==x||marker.position.z!==z)){dx=x*.55;dz=z*.55;}
     marker.position.set(x,.07,z);
   }
+  let chatHeight=0;
+  new ResizeObserver(()=>{chatHeight=$('roomChat').offsetHeight;}).observe($('roomChat'));
   function resize(){
     if(!active||!host.clientWidth)return;
     renderer.setSize(host.clientWidth,host.clientHeight,false);
@@ -743,9 +745,11 @@ window.cityView=(()=>{
     const sin=Math.sin(viewAngle),cos=Math.cos(viewAngle),a=top?1.54:(pitch+=(elevation-pitch)*(reduced?1:.24))-.25*fly;
     const ratio=host.clientWidth/Math.max(1,host.clientHeight);
     const half=(Math.abs(cos)+Math.abs(sin))*6.32/(zoomed?1.65:1)/(1+fly*.5+push*.47);
-    const height=host.clientHeight, upper=host.clientWidth<760?174:host.clientWidth<=980?122:94, lower=dock.offsetHeight+25;
+    const compact=matchMedia('(min-width:600px) and (max-width:980px) and (max-height:560px)').matches;
+    const height=host.clientHeight,upper=compact?48:host.clientWidth<760?174:host.clientWidth<=980?122:94;
+    const lower=compact?6:dock.offsetHeight+25;
     const rail=host.clientWidth>=981?Math.min(300,host.clientWidth*.22)+24:0;
-    const chatSpace=rail?0:Math.min(140,height*.15);
+    const chatSpace=rail||compact?0:chatHeight;
     const h=half*Math.max(height/Math.max(1,host.clientWidth-rail),(Math.sin(a)+.066)*height/Math.max(height*.4,height-upper-lower-chatSpace));
     const offset=h*(upper-lower-chatSpace)/height;
     camera.left=-h*ratio+h*rail/height;camera.right=h*ratio+h*rail/height;camera.top=h+offset;camera.bottom=-h+offset;

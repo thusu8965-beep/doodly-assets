@@ -176,7 +176,12 @@ function setupTour(){
   $('careerBtn').onclick=()=>careerPanel();
   $('inviteFriend').onclick=()=>careerPanel(true);
   for(const icon of ['😍','😂','😱','👏','😡','💸']){
-    const button=marketButton(icon,()=>{$('chatText').value=icon;$('chatForm').requestSubmit();});
+    const button=marketButton(icon,()=>{
+      const field=$('chatText');
+      if(field.disabled||$('chatForm').querySelector('button').disabled)return;
+      if(field.value){field.setRangeText(icon,field.selectionStart,field.selectionEnd,'end');field.focus();return;}
+      field.value=icon;$('chatForm').requestSubmit();
+    });
     $('reactions').append(button);
   }
 }
