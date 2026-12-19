@@ -582,6 +582,7 @@ function openBoard() {
   $('play').classList.remove('showPanel');
   $('sideToggle').setAttribute('aria-expanded','false');
   window.cityView?.open();
+  latestCityChat();
   $('cityName').textContent=cities[game.city].name;
   $('view').dataset.city=game.city;
   $('frame').classList.remove('big');
@@ -631,6 +632,6 @@ $('newGame').onsubmit=event=>{
 $('resume').onclick=()=>{game=saved;game.players.forEach(p=>p.tickets??=2);openBoard();};
 $('rank').onclick=rankings;
 $('viewRules').onclick=$('help').onclick=()=>$('rules').showModal();
-$('back').onclick=()=>onlineRoom?exitOnline():setup;
+$('back').onclick=()=>onlineRoom?exitOnline():setup();
 seats();
 setup();

@@ -41,3 +41,44 @@ body[data-perk=gold] #careerBtn{box-shadow:0 0 0 2px #ffcf55,0 0 20px #ffac4277}
  #newGame .choices .map:last-child{grid-column:span 2}
  #newGame .map .festivalCover{height:78px}
 }
+#chatLatest{position:absolute;right:12px;bottom:94px;z-index:1;background:#5844a2;color:white;padding:4px 10px;font-size:12px}
+#roomChat #chatInfo:empty{display:none}
+#roomChat #chatInfo:not(:empty){position:absolute;bottom:100%;left:0;background:#31204e;color:#fff3b6;box-shadow:0 3px 8px #08041966;border-radius:9px;padding:5px 9px;font-size:13px}
+#lobby #roomChat{position:relative;inset:auto}
+#chatList{overflow-anchor:none}
+@media(max-width:980px){
+  #play #roomChat{height:clamp(120px,15dvh,140px)}
+  #play #chatLatest{bottom:72px}
+  body:has(#play:not([hidden]) #world:not([hidden])) #play #world #dock{bottom:calc(clamp(120px,15dvh,140px) + 10px)}
+}
+@media(max-width:980px) and (max-height:560px){
+  #play #roomChat{height:86px;max-height:none}
+  #play #roomChat:not([hidden]){grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) auto}
+  #play #chatList{grid-column:1/-1}
+  #play #chatForm{grid-area:2/1}
+  #play #reactions{grid-area:2/2}
+  #play #chatLatest{bottom:46px}
+  body:has(#play:not([hidden]) #world:not([hidden])) #play #world #dock{bottom:96px}
+}
+
+@media(min-width:600px) and (max-width:980px) and (max-height:560px){
+ body:has(#play:not([hidden]) #world:not([hidden])){
+  --city-rail:clamp(294px,44vw,412px);
+  & #play #world #scene{width:calc(100vw - var(--city-rail) - 12px)}
+  & #play :is(.gameHead,#tools3d,#finance){transform:none;padding:3px;gap:3px}
+  & #play .gameHead{inset:4px auto auto 4px!important}
+  & #play #tools3d{inset:4px 5px auto auto!important}
+  & #play #finance{inset:44px 5px auto auto!important}
+  & #play :is(.gameHead,#tools3d,#finance) button{font-size:11px;padding:6px 4px}
+  & #play .gameHead h2,& #play #round{font-size:12px}
+  & #play #world #dock,& #play #roomChat{right:5px;left:auto;transform:none;width:var(--city-rail)}
+  & #play #world #dock{bottom:130px;padding:6px;gap:5px;max-height:calc(100dvh - 218px);overflow:auto;justify-content:flex-start}
+  & #play #dock :is(p,h3,#nowAt){font-size:12px}
+  & #play #dock #action button{font-size:12px;padding:7px}
+  & #play #roomChat{height:120px}
+  & #play #roomChat:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}
+  & #play #reactions,& #play #chatForm{grid-area:auto}
+  & #play #chatLatest{bottom:72px}
+  & #play .modeBadge{top:50px;left:6px;transform:none;font-size:10px}
+ }
+}

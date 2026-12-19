@@ -35,11 +35,33 @@ function construction(){
 $('buildings').onclick=construction;
 
 let chatSeq=0,chatRows=[];
-function resetCityChat(){
+let chatSession=0,chatReadyAt=0,chatPinned=true;
+function latestCityChat(){
+  const list=$('chatList');
+  chatPinned=true;
+  $('chatLatest').hidden=true;
+  list.scrollTop=list.scrollHeight;
+}
+$('chatLatest').onclick=latestCityChat;
+$('chatList').onscroll=()=>{
+  const list=$('chatList');
+  chatPinned=list.scrollHeight-list.clientHeight-list.scrollTop<=6;
+  if(chatPinned)$('chatLatest').hidden=true;
+};
+new ResizeObserver(()=>{if(chatPinned)latestCityChat();}).observe($('chatList'));
+function clearCityChat(){
+  chatSession++;
+  chatReadyAt=0;chatPinned=true;
+  $('chatList').replaceChildren();
+  $('chatLatest').hidden=true;
   chatSeq=0;chatRows=[];
   $('chatText').value='';
   $('chatInfo').textContent='';
   $('chatForm').querySelector('button').disabled=false;
+  $('roomChat').hidden=true;
+}
+function resetCityChat(){
+  clearCityChat();
   $('roomChat').hidden=false;
   $('chatText').disabled=false;
   $('chatText').placeholder='Nhắn trong phòng…';
@@ -48,11 +70,13 @@ function resetCityChat(){
 }
 function receiveChat(data){
   if(!data.chat||data.seq<chatSeq)return;
-  if(data.seq>chatSeq&&data.chat.length)window.cityView?.react?.(data.chat[0].seat,data.chat[0].text);
+  if(data.seq===chatSeq&&chatRows.length&&data.chat.length)return;
+  const fresh=data.seq>chatSeq;
+  if(fresh&&data.chat.length)window.cityView?.react?.(data.chat[0].seat,data.chat[0].text);
   chatSeq=data.seq;
   chatRows=data.chat;
   const list=$('chatList');
-  const follow=list.scrollHeight-list.clientHeight-list.scrollTop<40;
+  const offset=list.scrollTop;
   list.replaceChildren();
   if(!chatRows.length)list.append(element('p','Chưa có tin nhắn. Gửi lời chào đầu tiên nhé!'));
   for(const m of [...chatRows].reverse()){
@@ -61,18 +85,31 @@ function receiveChat(data){
     name.style.color=colors[m.seat];
     line.append(name,document.createTextNode(m.text));list.append(line);
   }
-  if(follow)list.scrollTop=list.scrollHeight;
+  if(chatPinned)latestCityChat();
+  else{
+    list.scrollTop=offset;
+    if(fresh)$('chatLatest').hidden=false;
+  }
 }
 $('chatForm').onsubmit=async e=>{
   e.preventDefault();
   const field=$('chatText'),btn=e.currentTarget.querySelector('button');
-  const text=field.value.trim(),room=onlineRoom?.code;
+  const text=field.value.trim(),room=onlineRoom?.code,session=chatSession;
   if(!text||btn.disabled||game.phase==='over')return;
   btn.disabled=true;$('chatInfo').textContent='';
   try{
     if(room){
+      const delay=chatReadyAt-Date.now();
+      if(delay>0){
+        $('chatInfo').textContent='Đang chờ gửi…';
+        await new Promise(resolve=>setTimeout(resolve,delay));
+        if(session!==chatSession||room!==onlineRoom?.code)return;
+        $('chatInfo').textContent='';
+        if(game.phase==='over')return;
+      }
       const result=await requestRoom('chat',room,{text});
-      if(room!==onlineRoom?.code)return;
+      if(session!==chatSession||room!==onlineRoom?.code)return;
+      chatReadyAt=Date.now()+1050;
       receiveChat(result);
     }else{
       const seat=marketActor();
@@ -84,8 +121,8 @@ $('chatForm').onsubmit=async e=>{
       }
     }
     if(field.value.trim()===text)field.value='';
-    $('chatList').scrollTop=$('chatList').scrollHeight;
+    latestCityChat();
   }catch(err){
-    if(room===onlineRoom?.code)$('chatInfo').textContent=err.message;
-  }finally{if(room===onlineRoom?.code)btn.disabled=false;}
+    if(session===chatSession&&room===onlineRoom?.code)$('chatInfo').textContent=err.message;
+  }finally{if(session===chatSession&&room===onlineRoom?.code)btn.disabled=false;}
 };

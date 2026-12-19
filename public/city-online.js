@@ -59,7 +59,7 @@ function scheduleSync(delay=1700) {
   clearTimeout(polling);
   if(onlineRoom) polling=setTimeout(()=>sendAction('sync'),document.hidden?10000:delay);
 }
-function drawLobby() {
+function drawLobby(initial=false) {
   $('setup').hidden=true;
   $('lobby').hidden=false;
   $('play').hidden=true;
@@ -67,7 +67,7 @@ function drawLobby() {
   window.cityView?.stop();
   window.chanceUI?.reset();
   for(const modal of document.querySelectorAll('dialog[open]'))modal.close();
-  if($('roomChat').parentNode!==$('lobby')){
+  if(initial||$('roomChat').parentNode!==$('lobby')){
     $('lobby').append($('roomChat'));
     resetCityChat();
   }else receiveChat(onlineRoom);
@@ -117,7 +117,7 @@ async function applyRoom(data) {
     $('copied').textContent='';
     window.scrollTo(0,0);
   }
-  if(game.phase==='lobby') return drawLobby();
+  if(game.phase==='lobby') return drawLobby(initial);
   if(!initial&&game.turn!==previousTurn){
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
   }
@@ -132,6 +132,7 @@ function returnToSetup() {
   clearTimeout(polling);
   for(const modal of document.querySelectorAll('dialog[open]'))modal.close();
   onlineRoom=null;
+  clearCityChat();
   tourConnect(null);
   previousCode=null;
   try {if(!cityAccount) localStorage.removeItem(lastRoomKey);} catch {}
