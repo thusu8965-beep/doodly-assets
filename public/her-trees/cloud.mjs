@@ -60,10 +60,10 @@ function realtime(channel,receive,refresh){
  // Retry only the latest unacknowledged pointer position. Gameplay stays
  // on the ordered room RPC and is never submitted through this path.
  const stream=crypto.randomUUID()
- let serial=0,awaiting=null,retry,lastRetry=-Infinity
+ let serial=0,awaiting=null,retry,lastRetry=-Infinity,ackAt=0,timeout=130
  function track(payload){
   clearTimeout(retry)
-  awaiting=String(ref)
+  awaiting=String(ref);ackAt=performance.now()
   if(payload.line||payload.tap||payload.pin)return
   retry=setTimeout(()=>{
    if(closed||!awaiting||performance.now()-lastRetry<500)return
@@ -73,7 +73,7 @@ function realtime(channel,receive,refresh){
     body:JSON.stringify({messages:[{topic:topic.slice(9),event:'signal',payload}]}),
     signal:AbortSignal.timeout(1800)
    }).catch(()=>{})
-  },165)
+  },timeout)
  }
  let sock,ref=0,online=false,closed=false,beat,attempts=0
  const tx=(event,payload,t=topic)=>{if(sock.readyState===1)sock.send(JSON.stringify({topic:t,event,payload,ref:String(++ref)}))}
@@ -88,7 +88,11 @@ function realtime(channel,receive,refresh){
    const m=JSON.parse(e.data)
    if(m.topic!==topic)return
    if(m.event==='phx_reply'&&m.payload?.status==='ok'){
-    if(String(m.ref)===awaiting){clearTimeout(retry);awaiting=null}
+    if(String(m.ref)===awaiting){
+     clearTimeout(retry);awaiting=null
+     const rtt=performance.now()-ackAt
+     timeout=Math.max(95,Math.min(165,timeout*.75+(rtt+32)*.25))
+    }
     if(!online){
      online=true;attempts=0;refresh()
      for(const m of waiting.splice(0))if(performance.now()-m.at<1500)tx('broadcast',m.data)
@@ -202,9 +206,9 @@ export async function connectRoom(name,code,seed,update,toast){
   }
   if(m.move&&Number.isInteger(m.move.i)&&Number.isFinite(m.move.x)&&Number.isFinite(m.move.y)
      &&Math.abs(m.move.x)<=480&&Math.abs(m.move.y)<=270&&Number.isInteger(m.move.base)&&m.move.base>=(lastDrop.get(m.move.i)||0)){
-   preview(m.cursor,{i:m.move.i,x:m.move.x,y:m.move.y,X:m.x,Y:m.y})
+   preview(m.cursor,{i:m.move.i,x:m.move.x,y:m.move.y,X:m.x,Y:m.y,settled:m.settled===true})
   }
-  update({x:m.x,y:m.y,cursor:m.cursor,tap:m.tap===true,pin:m.pin===true,line:m.line===1||m.line===2?m.line:0})
+  update({x:m.x,y:m.y,cursor:m.cursor,settled:m.settled===true,tap:m.tap===true,pin:m.pin===true,line:m.line===1||m.line===2?m.line:0})
  }
  update({me,code,chat:[]});consume(first,start,true)
  wire=realtime(first.channel,broadcast,()=>{wire.send({refresh:true});sync()})
@@ -218,10 +222,11 @@ export async function connectRoom(name,code,seed,update,toast){
  requestAnimationFrame(frame)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
  let signalAt=-Infinity,trailing,heartbeat,latest
- function flush(){
+ function flush(settled=false){
   clearTimeout(trailing);trailing=null
   if(!latest||closed)return
   signalAt=performance.now()
+  if(settled)latest.settled=true
   wire.send(latest);latest=null
  }
  function signal(payload,urgent){
@@ -229,10 +234,11 @@ export async function connectRoom(name,code,seed,update,toast){
   const age=performance.now()-signalAt
   // Coalesce rapid moves, but release the last sample as soon as motion
   // pauses. A pointer-up always takes priority over buffered movement.
-  const interval=payload.move?32:60
-  if(urgent||age>=interval){flush();return}
+  const interval=payload.move?32:50
+  if(urgent||age>=interval){flush(urgent);return}
   clearTimeout(trailing)
-  trailing=setTimeout(flush,Math.min(interval-age,20))
+  const remaining=interval-age
+  trailing=setTimeout(()=>flush(remaining>=18),Math.min(remaining,18))
  }
  return {
   send(a){
@@ -240,6 +246,7 @@ export async function connectRoom(name,code,seed,update,toast){
    const {i,x,y,event}=a
    if(!Number.isFinite(x)||!Number.isFinite(y))return
    if(event==='down')drag={i,x,y}
+   const starting=event==='drag'&&drag&&!drag.drag
    if((event==='drag'||a.moved)&&drag){
     drag.drag=true
     preview(me,{...drag,X:x,Y:y})
@@ -248,7 +255,7 @@ export async function connectRoom(name,code,seed,update,toast){
    const move=drag?.drag?{i:drag.i,x:drag.x,y:drag.y,base:since}:undefined
    const payload={cursor:me,x:Math.round(x*100)/100,y:Math.round(y*100)/100,pin:a.pin,line:a.line,move,tap:event==='up'}
    if(payload.tap)update(payload)
-   signal(payload,a.pin||a.line||finish||event==='down')
+   signal(payload,starting||a.pin||a.line||finish||event==='down')
    clearInterval(heartbeat)
    if(move&&!finish)heartbeat=setInterval(()=>{
     if(!drag)return

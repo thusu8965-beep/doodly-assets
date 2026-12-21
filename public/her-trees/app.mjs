@@ -65,6 +65,7 @@ function cursor(m){
  const label=players.find(([i])=>i===m.cursor)?.[1]||'Bạn'
  if(b.textContent!==label)b.textContent=label
  const x=50+m.x/9.6,y=50-m.y/5.4
+ b.style.transitionDuration=m.settled?'0s':''
  if(transformCursor)b.style.transform='translate3d('+x+'cqw,'+y+'cqh,0)'
  else{b.style.left=x+'%';b.style.top=y+'%'}
  clearTimeout(b.t);b.t=setTimeout(()=>b.remove(),3000)
