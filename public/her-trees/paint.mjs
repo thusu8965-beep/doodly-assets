@@ -39,7 +39,7 @@ export function painter(canvas){
   if(!item){
    item={};cache.set(i,item)
    const ready=im=>{
-    if(!cache.has(i))return
+    if(cache.get(i)!==item)return
     item.image=im
     if(gl){
      item.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,item.tex)
@@ -60,7 +60,7 @@ export function painter(canvas){
   else{
    const old=motions.get(seat)
    const dx=X-x,dy=Y-y
-   const smooth=remote&&old?.i===i
+   const smooth=remote&&old?.i===i&&performance.now()-old.at<110
    motions.set(seat,{i,dx:smooth?old.dx:dx,dy:smooth?old.dy:dy,tx:dx,ty:dy,at:performance.now()})
   }
   request()
@@ -68,7 +68,7 @@ export function painter(canvas){
  function draw(now){
   dirty=false
   for(const m of motions.values()){
-   const f=Math.min(1,Math.max(0,now-m.at)/42)
+   const f=Math.min(1,Math.max(0,now-m.at)/24)
    if(m.dx!==m.tx||m.dy!==m.ty){
     m.dx+=(m.tx-m.dx)*f;m.dy+=(m.ty-m.dy)*f
     if(f<1)request()
@@ -111,5 +111,5 @@ export function painter(canvas){
  }
  canvas.addEventListener('webglcontextlost',e=>e.preventDefault())
  canvas.addEventListener('webglcontextrestored',()=>location.reload())
- return {motion,hit,set:s=>{shapes=s;request()},gl:!!gl}
+ return {warm:asset,motion,hit,set:s=>{shapes=s;request()},gl:!!gl}
 }

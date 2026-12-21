@@ -22,7 +22,10 @@ header a{color:inherit;text-decoration:none}
 #stage{min-width:0;align-self:center;height:auto}
 #stage:not(:fullscreen) canvas{width:100%;height:auto}
 #stage:fullscreen #cursors{height:min(100dvh,56.25vw)}
-.cursor{transition:left 55ms linear,top 55ms linear}
+@supports(width:1cqw){
+ #cursors{container-type:size}
+ .cursor{top:0;left:0;will-change:transform;transition:transform 22ms linear}
+}
 @media(prefers-reduced-motion:reduce){.cursor{transition:none}}
 .tap{position:absolute;width:24px;height:24px;border:2px solid;border-radius:50%;transform:translate(-50%,-50%);animation:tap-feedback .5s ease-out forwards}
 @keyframes tap-feedback{from{transform:translate(-50%,-50%) scale(.45);opacity:1}to{transform:translate(-50%,-50%) scale(1.4);opacity:0}}

@@ -57,28 +57,58 @@ export async function exitGame(){await pending;location.replace(location.pathnam
 function realtime(channel,receive,refresh){
  const topic='realtime:her-preview-'+channel
  const waiting=[]
+ // Retry only the latest unacknowledged pointer position. Gameplay stays
+ // on the ordered room RPC and is never submitted through this path.
+ const stream=crypto.randomUUID()
+ let serial=0,awaiting=null,retry,lastRetry=-Infinity
+ function track(payload){
+  clearTimeout(retry)
+  awaiting=String(ref)
+  if(payload.line||payload.tap||payload.pin)return
+  retry=setTimeout(()=>{
+   if(closed||!awaiting||performance.now()-lastRetry<500)return
+   lastRetry=performance.now()
+   fetch(cfg.url+'/realtime/v1/api/broadcast',{
+    method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json'},
+    body:JSON.stringify({messages:[{topic:topic.slice(9),event:'signal',payload}]}),
+    signal:AbortSignal.timeout(1800)
+   }).catch(()=>{})
+  },165)
+ }
  let sock,ref=0,online=false,closed=false,beat,attempts=0
  const tx=(event,payload,t=topic)=>{if(sock.readyState===1)sock.send(JSON.stringify({topic:t,event,payload,ref:String(++ref)}))}
  function connect(){
   if(closed)return
   sock=new WebSocket(cfg.url.replace('https:','wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(cfg.key)+'&vsn=1.0.0')
   sock.onopen=()=>{
-   tx('phx_join',{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:false}})
+   tx('phx_join',{config:{broadcast:{ack:true,self:false},presence:{enabled:false},postgres_changes:[],private:false}})
    beat=setInterval(()=>tx('heartbeat',{},'phoenix'),22000)
   }
   sock.onmessage=e=>{
    const m=JSON.parse(e.data)
    if(m.topic!==topic)return
-   if(m.event==='phx_reply'&&m.payload?.status==='ok'){online=true;attempts=0;refresh();for(const m of waiting.splice(0))if(performance.now()-m.at<1500)tx('broadcast',m.data)}
+   if(m.event==='phx_reply'&&m.payload?.status==='ok'){
+    if(String(m.ref)===awaiting){clearTimeout(retry);awaiting=null}
+    if(!online){
+     online=true;attempts=0;refresh()
+     for(const m of waiting.splice(0))if(performance.now()-m.at<1500)tx('broadcast',m.data)
+    }
+   }
    if(m.event==='broadcast')receive(m.payload?.payload)
    if(m.event==='phx_error')sock.close()
   }
   sock.onclose=()=>{online=false;clearInterval(beat);if(!closed)setTimeout(connect,Math.min(12000,1200*++attempts))}
  }
  connect()
- return {send(payload){const data={type:'broadcast',event:'signal',payload}
-  if(online)tx('broadcast',data)
-  else if(payload.line||payload.pin){if(waiting.length>=40)waiting.shift();waiting.push({data,at:performance.now()})}},get online(){return online},close(){closed=true;clearInterval(beat);sock.close()}}
+ return {send(payload){
+  const pointer=payload.cursor!=null
+  if(pointer)payload={...payload,stream,serial:++serial}
+  const data={type:'broadcast',event:'signal',payload}
+  if(online){
+   tx('broadcast',data)
+   if(pointer)track(payload)
+  }
+  else if(payload.line||payload.pin){if(waiting.length>=40)waiting.shift();waiting.push({data,at:performance.now()})}},get online(){return online},close(){closed=true;clearTimeout(retry);clearInterval(beat);sock.close()}}
 }
 export async function connectRoom(name,code,seed,update,toast){
  const world=await fetch('world.json').then(r=>r.json())
@@ -98,7 +128,7 @@ export async function connectRoom(name,code,seed,update,toast){
  let since=0,closed=false,queue=Promise.resolve(),wire,lastSync=0,wasOffline=false,drag=null,timer
  let offset=0,best=Infinity,syncing=false,again=false,membershipAt=-1
  const hold=180
- const previews=new Map()
+ const previews=new Map(),lastDrop=new Map()
  function clear(seat){
   const old=previews.get(seat)
   if(old){clearTimeout(old.timer);previews.delete(seat);update({motion:{seat}})}
@@ -125,6 +155,7 @@ export async function connectRoom(name,code,seed,update,toast){
    if(a.seq<=since)continue
    since=a.seq
    if(a.text!==undefined){update({msg:a});continue}
+   if(a.drag)lastDrop.set(a.i,a.seq)
    if(a.drag&&previews.get(a.seat)?.i===a.i)finished.push([a.seat,previews.get(a.seat)])
    actions.push(a)
   }
@@ -158,12 +189,19 @@ export async function connectRoom(name,code,seed,update,toast){
   syncing=true;lastSync=Date.now()
   request('sync').finally(()=>{syncing=false;if(again){again=false;sync()}})
  }
+ const samples=new Map()
  function broadcast(m){
   if(!m||closed)return
-  if(m.refresh||Number.isInteger(m.rev)&&m.rev>since){timer??=setTimeout(()=>{timer=null;sync()},12);return}
+  if(m.refresh||Number.isInteger(m.rev)&&m.rev>since){timer??=setTimeout(()=>{timer=null;sync()},0);return}
   if(m.cursor===me||!Number.isInteger(m.cursor)||m.cursor<0||m.cursor>5||!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.abs(m.x)>481||Math.abs(m.y)>271)return
+  if(typeof m.stream==='string'&&m.stream.length===36&&Number.isSafeInteger(m.serial)){
+   const key=m.cursor+'/'+m.stream
+   if(m.serial<=(samples.get(key)||0))return
+   if(samples.size>=24&&!samples.has(key))samples.delete(samples.keys().next().value)
+   samples.set(key,m.serial)
+  }
   if(m.move&&Number.isInteger(m.move.i)&&Number.isFinite(m.move.x)&&Number.isFinite(m.move.y)
-     &&Math.abs(m.move.x)<=480&&Math.abs(m.move.y)<=270&&m.move.base>=since){
+     &&Math.abs(m.move.x)<=480&&Math.abs(m.move.y)<=270&&Number.isInteger(m.move.base)&&m.move.base>=(lastDrop.get(m.move.i)||0)){
    preview(m.cursor,{i:m.move.i,x:m.move.x,y:m.move.y,X:m.x,Y:m.y})
   }
   update({x:m.x,y:m.y,cursor:m.cursor,tap:m.tap===true,pin:m.pin===true,line:m.line===1||m.line===2?m.line:0})
@@ -179,13 +217,22 @@ export async function connectRoom(name,code,seed,update,toast){
  }
  requestAnimationFrame(frame)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
- let signalAt=0,trailing,heartbeat
+ let signalAt=-Infinity,trailing,heartbeat,latest
+ function flush(){
+  clearTimeout(trailing);trailing=null
+  if(!latest||closed)return
+  signalAt=performance.now()
+  wire.send(latest);latest=null
+ }
  function signal(payload,urgent){
+  latest=payload
+  const age=performance.now()-signalAt
+  // Coalesce rapid moves, but release the last sample as soon as motion
+  // pauses. A pointer-up always takes priority over buffered movement.
+  const interval=payload.move?32:60
+  if(urgent||age>=interval){flush();return}
   clearTimeout(trailing)
-  const flush=()=>{signalAt=performance.now();wire.send(payload)}
-  const wait=40-(performance.now()-signalAt)
-  if(urgent||wait<=0)flush()
-  else trailing=setTimeout(flush,wait)
+  trailing=setTimeout(flush,Math.min(interval-age,20))
  }
  return {
   send(a){
@@ -193,15 +240,15 @@ export async function connectRoom(name,code,seed,update,toast){
    const {i,x,y,event}=a
    if(!Number.isFinite(x)||!Number.isFinite(y))return
    if(event==='down')drag={i,x,y}
-   if(event==='drag'&&drag){
+   if((event==='drag'||a.moved)&&drag){
     drag.drag=true
     preview(me,{...drag,X:x,Y:y})
    }
    const finish=event==='up'||event==='cancel'
    const move=drag?.drag?{i:drag.i,x:drag.x,y:drag.y,base:since}:undefined
-   const payload={cursor:me,x,y,pin:a.pin,line:a.line,move,tap:event==='up'}
+   const payload={cursor:me,x:Math.round(x*100)/100,y:Math.round(y*100)/100,pin:a.pin,line:a.line,move,tap:event==='up'}
    if(payload.tap)update(payload)
-   signal(payload,a.pin||a.line||finish)
+   signal(payload,a.pin||a.line||finish||event==='down')
    clearInterval(heartbeat)
    if(move&&!finish)heartbeat=setInterval(()=>{
     if(!drag)return
