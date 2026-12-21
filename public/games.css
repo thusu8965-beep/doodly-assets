@@ -166,3 +166,10 @@ body:has(#play:not([hidden]),#lobby:not([hidden])) #account {display:none}
 .map input {box-shadow:0 0 0 4px #31274daa;border-radius:50%}
 .festivalLead {text-align:center;color:#ffdc92;font-weight:600;margin:-12px 0 18px;font-size:14px}
 @media(max-width:600px){.map .festivalCover{aspect-ratio:1.14}.festivalLead{font-size:12px}}
+
+.collection{max-width:1300px}
+.trees{--accent:#e9dbb8}
+.trees .cover{display:grid;place-items:center;background:#090909 url('/her-trees/media/670.webp') center 43%/cover}
+.trees .cover img{width:65%;filter:drop-shadow(0 2px 5px #000)}
+@media(min-width:900px){.collection .choices{grid-template-columns:repeat(3,minmax(0,1fr))}.collection .cover{aspect-ratio:1.55}}
+@media(min-width:601px) and (max-width:899px){.collection .trees{grid-column:1/-1}.collection .trees .cover{aspect-ratio:3}.trees .cover img{width:42%}}
