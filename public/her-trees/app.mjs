@@ -53,14 +53,26 @@ function message(m){
  const p=document.createElement('p'),b=document.createElement('strong')
  b.style.color=colors[m.seat];b.textContent=m.name+'　';p.append(b,m.text);$('messages').append(p);$('messages').scrollTop=$('messages').scrollHeight
 }
+const transformCursor=CSS.supports('width','1cqw')
 function cursor(m){
  const id='peer'+m.cursor
  let b=$(id)
- if(!b){b=document.createElement('span');b.id=id;b.className='cursor';$('cursors').append(b)}
- b.textContent=players.find(([i])=>i===m.cursor)?.[1]||'Bạn'
- b.style.setProperty('--c',colors[m.cursor]);b.style.left=(50+m.x/9.6)+'%';b.style.top=(50-m.y/5.4)+'%'
+ if(!b){
+  b=document.createElement('span');b.id=id;b.className='cursor'
+  b.style.setProperty('--c',colors[m.cursor])
+  $('cursors').append(b)
+ }
+ const label=players.find(([i])=>i===m.cursor)?.[1]||'Bạn'
+ if(b.textContent!==label)b.textContent=label
+ const x=50+m.x/9.6,y=50-m.y/5.4
+ if(transformCursor)b.style.transform='translate3d('+x+'cqw,'+y+'cqh,0)'
+ else{b.style.left=x+'%';b.style.top=y+'%'}
  clearTimeout(b.t);b.t=setTimeout(()=>b.remove(),3000)
- if(m.pin){const q=b.cloneNode();q.removeAttribute('id');q.className='pin';$('cursors').append(q);setTimeout(()=>q.remove(),2000)}
+ if(m.pin){
+  const q=document.createElement('span');q.className='pin'
+  q.style.setProperty('--c',colors[m.cursor]);q.style.left=x+'%';q.style.top=y+'%'
+  $('cursors').append(q);setTimeout(()=>q.remove(),2000)
+ }
 }
 function update(m){
  if(m.error)return toast(m.error)
@@ -87,6 +99,7 @@ function update(m){
  if(m.msg)message(m.msg)
  if(m.cursor!=null&&m.cursor!==me){cursor(m);if(m.line)ink(m)}
  if(m.shapes){
+  if(m.score===42&&!view.warmed){view.warmed=true;view.warm(898)}
   view.set(m.shapes);canvas.setAttribute('aria-busy',String(m.blocked))
   m.fx.forEach(audio)
 
@@ -161,7 +174,8 @@ canvas.onpointermove=e=>{
   if(q.i)send({...q,event:'over'})
   hover=q.i
  }
- canvas.style.cursor=q.draggable?'grab':q.i?'pointer':'default'
+ const style=drag?.moved?'grabbing':q.draggable?'grab':q.i?'pointer':'default'
+ if(canvas.style.cursor!==style)canvas.style.cursor=style
  // The network sender coalesces moves and always sends the final point.
  if(drag?.moved)send({...q,i:drag.i,event:'drag'})
  else if(!solo)send({x:q.x,y:q.y})
@@ -170,8 +184,8 @@ function drop(e){stroke=false;
  if(!drag||!e.isPrimary)return
  const q=point(e)
  if(drag.draggable&&Math.hypot(drag.x-q.x,drag.y-q.y)>2)drag.moved=true
- if(drag.moved)send({...q,i:drag.i,event:'drag'})
- send({...q,i:drag.i,event:e.type!=='pointerup'||drag.moved||drag.i!==q.i?'cancel':'up'})
+ if(drag.moved&&solo)send({...q,i:drag.i,event:'drag'})
+ send({...q,i:drag.i,moved:!!drag.moved,event:e.type!=='pointerup'||drag.moved||drag.i!==q.i?'cancel':'up'})
  drag=null
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=drop
