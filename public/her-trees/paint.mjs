@@ -54,12 +54,32 @@ export function painter(canvas){
   }
   item.time=clock;return item
  }
- function draw(){
-  dirty=false;clock++
+ const motions=new Map()
+ function motion({seat,i,x,y,X,Y,remote}){
+  if(!i)motions.delete(seat)
+  else{
+   const old=motions.get(seat)
+   const dx=X-x,dy=Y-y
+   const smooth=remote&&old?.i===i
+   motions.set(seat,{i,dx:smooth?old.dx:dx,dy:smooth?old.dy:dy,tx:dx,ty:dy,at:performance.now()})
+  }
+  request()
+ }
+ function draw(now){
+  dirty=false
+  for(const m of motions.values()){
+   const f=Math.min(1,Math.max(0,now-m.at)/42)
+   if(m.dx!==m.tx||m.dy!==m.ty){
+    m.dx+=(m.tx-m.dx)*f;m.dy+=(m.ty-m.dy)*f
+    if(f<1)request()
+   }
+  }
+  clock++
   if(gl){gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT)}
   else{ctx.fillStyle='#222';ctx.fillRect(0,0,canvas.width,canvas.height)}
-  for(const [id,img,x,y,w,h,a,alpha,,,,r,g,b] of shapes){
-   if(!alpha)continue
+  for(let [id,img,x,y,w,h,a,alpha,target,exact,draggable,r,g,b] of shapes){
+   if(draggable)for(const m of motions.values())if(m.i===target){x+=m.dx;y+=m.dy;break}
+   if(!alpha){if(target&&img&&exact)asset(img);continue}
    const q=asset(img)
    if(!q.image)continue
    if(gl){
@@ -82,6 +102,7 @@ export function painter(canvas){
    if(!(u>=0&&v>=0&&u<=1&&v<=1))continue
    if(exact&&img){
     const im=asset(img).image
+    if(!im)return {i:0}
     if(im){pixel.clearRect(0,0,1,1);pixel.drawImage(im,Math.floor(u*im.width),Math.floor(v*im.height),1,1,0,0,1,1);if(pixel.getImageData(0,0,1,1).data[3]<15)continue}
    }
    return {i,draggable}
@@ -90,5 +111,5 @@ export function painter(canvas){
  }
  canvas.addEventListener('webglcontextlost',e=>e.preventDefault())
  canvas.addEventListener('webglcontextrestored',()=>location.reload())
- return {hit,set:s=>{shapes=s;request()},gl:!!gl}
+ return {motion,hit,set:s=>{shapes=s;request()},gl:!!gl}
 }

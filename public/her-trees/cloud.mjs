@@ -1,4 +1,4 @@
-import {create} from './scene.mjs'
+import {roomSimulation} from './timeline.mjs'
 const cfg=window.DOODLY_CONFIG,auth=window.DoodlyAuth
 const $=k=>document.getElementById(k)
 const token=localStorage.herSession||=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')
@@ -56,6 +56,7 @@ export async function identity(toast){
 export async function exitGame(){await pending;location.replace(location.pathname)}
 function realtime(channel,receive,refresh){
  const topic='realtime:her-preview-'+channel
+ const waiting=[]
  let sock,ref=0,online=false,closed=false,beat,attempts=0
  const tx=(event,payload,t=topic)=>{if(sock.readyState===1)sock.send(JSON.stringify({topic:t,event,payload,ref:String(++ref)}))}
  function connect(){
@@ -68,14 +69,16 @@ function realtime(channel,receive,refresh){
   sock.onmessage=e=>{
    const m=JSON.parse(e.data)
    if(m.topic!==topic)return
-   if(m.event==='phx_reply'&&m.payload?.status==='ok'){online=true;attempts=0;refresh()}
+   if(m.event==='phx_reply'&&m.payload?.status==='ok'){online=true;attempts=0;refresh();for(const m of waiting.splice(0))if(performance.now()-m.at<1500)tx('broadcast',m.data)}
    if(m.event==='broadcast')receive(m.payload?.payload)
    if(m.event==='phx_error')sock.close()
   }
   sock.onclose=()=>{online=false;clearInterval(beat);if(!closed)setTimeout(connect,Math.min(12000,1200*++attempts))}
  }
  connect()
- return {send(payload){if(online)tx('broadcast',{type:'broadcast',event:'signal',payload})},get online(){return online},close(){closed=true;clearInterval(beat);sock.close()}}
+ return {send(payload){const data={type:'broadcast',event:'signal',payload}
+  if(online)tx('broadcast',data)
+  else if(payload.line||payload.pin){if(waiting.length>=40)waiting.shift();waiting.push({data,at:performance.now()})}},get online(){return online},close(){closed=true;clearInterval(beat);sock.close()}}
 }
 export async function connectRoom(name,code,seed,update,toast){
  const world=await fetch('world.json').then(r=>r.json())
@@ -88,90 +91,132 @@ export async function connectRoom(name,code,seed,update,toast){
   }
   return result
  }
+ const start=performance.now()
  const first=await rpc({op:code?'join':'create',name,code,seed:clean(seed)})
  code=first.code
- let me=first.me,since=0,closed=false,queue=Promise.resolve(),wire,latest,hidden=true,lastSync=0,wasOffline=false,drag=null,prev=0,timer,ticks=0
- const game=create(world,clean(first.seed),m=>{if(!hidden)update(m)})
- function advance(n){
-  for(let j=0;j<n;j++){game.game.tick(1/45);ticks++}
+ const me=first.me,game=await roomSimulation(world,clean(first.seed),update,()=>toast('Hãy tải lại trang để kết nối lại với phòng.'))
+ let since=0,closed=false,queue=Promise.resolve(),wire,lastSync=0,wasOffline=false,drag=null,timer
+ let offset=0,best=Infinity,syncing=false,again=false,membershipAt=-1
+ const hold=180
+ const previews=new Map()
+ function clear(seat){
+  const old=previews.get(seat)
+  if(old){clearTimeout(old.timer);previews.delete(seat);update({motion:{seat}})}
  }
- function consume(data,cold=false,skip=-1){
+ function preview(seat,a){
+  const old=previews.get(seat)
+  if(old)clearTimeout(old.timer)
+  previews.set(seat,{i:a.i,timer:setTimeout(()=>clear(seat),3500)})
+  update({motion:{...a,seat,remote:seat!==me}})
+ }
+ function consume(data,sent,cold=false){
   if(closed)return
-  update({members:data.members})
+  // Use the lowest round-trip sample to estimate the room clock. A slow
+  // response must not restart a transition several seconds behind the host.
+  const now=performance.now(),rtt=now-sent
+  if(rtt<=best){offset=data.ms-(sent+now)/2;best=rtt}
+  else best+=2
+  if(data.ms>=membershipAt){
+   membershipAt=data.ms
+   update({members:data.members||[]})
+  }
+  const actions=[],finished=[]
   for(const a of data.events){
    if(a.seq<=since)continue
    since=a.seq
    if(a.text!==undefined){update({msg:a});continue}
-   const delta=Math.max(0,Math.min(1350,Math.round((a.ms-prev)*.045)))
-   if(delta>ticks)advance(delta-ticks)
-   game.frame(true)
-   ticks=0;prev=a.ms
-   if(a.seq===skip&&a.seat===me&&a.drag)continue
-   const {i,x,y,X,Y,seat,drag:move}=a
-   game.action(seat,{event:'down',i,x,y})
-   if(move)game.action(seat,{event:'drag',i,x:X,y:Y})
-   game.action(seat,{event:move?'cancel':'up',i,x:X,y:Y})
+   if(a.drag&&previews.get(a.seat)?.i===a.i)finished.push([a.seat,previews.get(a.seat)])
+   actions.push(a)
   }
-  if(cold){advance(Math.max(2,Math.min(1350,Math.floor((data.ms-prev)*.045))));hidden=false;game.frame(true)}
+  if(actions.length||cold){
+   const done=game.commit(actions,Math.max(data.ms,now+offset-hold),cold)
+   Promise.resolve(done).then(()=>{
+    for(const [seat,p] of finished)if(previews.get(seat)===p)clear(seat)
+   })
+  }
   if(wasOffline){toast('Đã kết nối lại.');wasOffline=false}
  }
  function request(op,event){
   const nonce=crypto.randomUUID()
-  queue=queue.then(async()=>{
+  const job=async()=>{
    if(closed)return
-   let result
+   let result,sent
    for(let n=0;n<2;n++){
-    try{result=await rpc({op,name,code,since,event,nonce});break}
+    try{sent=performance.now();result=await rpc({op,name,code,since,event,nonce});break}
     catch(e){if(n)throw e;await new Promise(r=>setTimeout(r,500))}
    }
-   consume(result,false,op==='post'&&event?.drag?result.rev:-1)
+   consume(result,sent)
    if(op==='post')wire.send({rev:result.rev})
-  }).catch(e=>{if(!wasOffline)toast(e.message+' · Thử kết nối lại…');wasOffline=true})
-  return queue
+  }
+  const task=(op==='sync'?job():queue.then(job)).catch(e=>{if(event?.drag)clear(me);if(!wasOffline)toast(e.message+' · Thử kết nối lại…');wasOffline=true})
+  if(op!=='sync')queue=task
+  return task
  }
- function sync(){if(!closed){lastSync=Date.now();request('sync')}}
+ function sync(){
+  if(closed)return
+  if(syncing){again=true;return}
+  syncing=true;lastSync=Date.now()
+  request('sync').finally(()=>{syncing=false;if(again){again=false;sync()}})
+ }
  function broadcast(m){
   if(!m||closed)return
-  if(m.refresh||Number.isInteger(m.rev)&&m.rev>since){clearTimeout(timer);timer=setTimeout(sync,50);return}
+  if(m.refresh||Number.isInteger(m.rev)&&m.rev>since){timer??=setTimeout(()=>{timer=null;sync()},12);return}
   if(m.cursor===me||!Number.isInteger(m.cursor)||m.cursor<0||m.cursor>5||!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.abs(m.x)>481||Math.abs(m.y)>271)return
-  update({x:m.x,y:m.y,cursor:m.cursor,pin:m.pin===true,line:m.line===1||m.line===2?m.line:0})
+  if(m.move&&Number.isInteger(m.move.i)&&Number.isFinite(m.move.x)&&Number.isFinite(m.move.y)
+     &&Math.abs(m.move.x)<=480&&Math.abs(m.move.y)<=270&&m.move.base>=since){
+   preview(m.cursor,{i:m.move.i,x:m.move.x,y:m.move.y,X:m.x,Y:m.y})
+  }
+  update({x:m.x,y:m.y,cursor:m.cursor,tap:m.tap===true,pin:m.pin===true,line:m.line===1||m.line===2?m.line:0})
  }
- update({me,code,chat:[]});consume(first,true)
+ update({me,code,chat:[]});consume(first,start,true)
  wire=realtime(first.channel,broadcast,()=>{wire.send({refresh:true});sync()})
- const poll=setInterval(()=>{if(Date.now()-lastSync>(wire.online?11000:1800))sync()},750)
- let last=performance.now()
+ const poll=setInterval(()=>{if(Date.now()-lastSync>(wire.online?4500:1100))sync()},750)
  function frame(now){
   if(closed)return
-  let count=0
-  while(now-last>=1000/45&&count++<6){game.tick(1/45);ticks++;last+=1000/45}
-  if(now-last>200)last=now
+  game.animate(now+offset-hold)
+  game.maintain()
   requestAnimationFrame(frame)
  }
  requestAnimationFrame(frame)
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){last=performance.now();sync()}})
- let signalAt=0
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+ let signalAt=0,trailing,heartbeat
+ function signal(payload,urgent){
+  clearTimeout(trailing)
+  const flush=()=>{signalAt=performance.now();wire.send(payload)}
+  const wait=40-(performance.now()-signalAt)
+  if(urgent||wait<=0)flush()
+  else trailing=setTimeout(flush,wait)
+ }
  return {
   send(a){
    if(a.text)return request('post',{text:a.text})
    const {i,x,y,event}=a
    if(!Number.isFinite(x)||!Number.isFinite(y))return
-   if(a.pin||a.line||performance.now()-signalAt>80){
-    signalAt=performance.now();wire.send({cursor:me,x,y,pin:a.pin,line:a.line})
-   }
-   if(event==='over'||event==='out')game.action(me,a)
    if(event==='down')drag={i,x,y}
    if(event==='drag'&&drag){
-    if(!drag.drag)game.action(me,{...drag,event:'down'})
-    drag.drag=true;game.action(me,a)
+    drag.drag=true
+    preview(me,{...drag,X:x,Y:y})
    }
-   if((event==='up'||event==='cancel')&&drag){
+   const finish=event==='up'||event==='cancel'
+   const move=drag?.drag?{i:drag.i,x:drag.x,y:drag.y,base:since}:undefined
+   const payload={cursor:me,x,y,pin:a.pin,line:a.line,move,tap:event==='up'}
+   if(payload.tap)update(payload)
+   signal(payload,a.pin||a.line||finish)
+   clearInterval(heartbeat)
+   if(move&&!finish)heartbeat=setInterval(()=>{
+    if(!drag)return
+    preview(me,{...drag,X:x,Y:y})
+    wire.send({...payload,move:{...move,base:since}})
+   },1200)
+   if(finish&&drag){
     const p=drag;drag=null
-    if(p.drag)game.action(me,{...a,event:'cancel'})
     if(event==='up'||p.drag)request('post',{...p,X:x,Y:y})
    }
   },
   async close(){
-   clearInterval(poll);clearTimeout(timer);await queue;closed=true
+   for(const seat of previews.keys())clear(seat)
+   clearTimeout(trailing);clearInterval(heartbeat)
+   clearInterval(poll);clearTimeout(timer);await queue;closed=true;game.close?.()
    try{await rpc({op:'leave',code})}finally{wire.send({refresh:true});wire.close()}
   }
  }

@@ -69,15 +69,23 @@ function update(m){
   $('home').hidden=true;$('play').hidden=false;side.hidden=solo;$('pen').hidden=solo;$('reset').hidden=!solo;$('invite').hidden=solo
   $('invite').textContent='Mời · '+room
   if(!solo)history.replaceState({},'',links(room))
+  $('stage').scrollIntoView({block:'nearest'})
   $('messages').replaceChildren();m.chat.forEach(message)
  }
- if(m.members){
+ if(m.tap){
+  const dot=document.createElement('i')
+  dot.className='tap'
+  dot.style.cssText='left:'+(50+m.x/9.6)+'%;top:'+(50-m.y/5.4)+'%;color:'+colors[m.cursor]
+  $('cursors').append(dot);setTimeout(()=>dot.remove(),520)
+ }
+ if(m.motion)view.motion(m.motion)
+ if(m.members&&JSON.stringify(m.members)!==JSON.stringify(players)){
   players=m.members;$('count').textContent='Cùng giải đố · '+players.length+'/6'
   $('names').replaceChildren(...players.map(([i,n])=>{let s=document.createElement('span');s.textContent='● '+n+(i===me?' (bạn)':'');s.style.color=colors[i];return s}))
-  for(const b of $('cursors').children)if(!players.some(([i])=>'peer'+i===b.id))b.remove()
+  for(const b of $('cursors').querySelectorAll('.cursor'))if(!players.some(([i])=>'peer'+i===b.id))b.remove()
  }
  if(m.msg)message(m.msg)
- if(m.cursor!=null){cursor(m);if(m.line)ink(m)}
+ if(m.cursor!=null&&m.cursor!==me){cursor(m);if(m.line)ink(m)}
  if(m.shapes){
   view.set(m.shapes);canvas.setAttribute('aria-busy',String(m.blocked))
   m.fx.forEach(audio)
@@ -123,9 +131,9 @@ if(invitation){
  $('name').focus()
 }else if(progress().Flowers)$('resume').textContent='Đã lưu '+progress().Flowers+' / 43 bí ẩn cá nhân.'
 form.onsubmit=e=>{e.preventDefault();const a=form.querySelector('input');if(a.value.trim())send({text:a.value});a.value=''}
-function point(e){
+function point(e,hit=true){
  const r=canvas.getBoundingClientRect(),x=Math.max(-480,Math.min(480,(e.clientX-r.left)*960/r.width-480)),y=Math.max(-270,Math.min(270,270-(e.clientY-r.top)*540/r.height))
- return {x,y,...view.hit(x,y)}
+ return {x,y,...(hit?view.hit(x,y):{})}
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
@@ -141,20 +149,20 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
  if(!e.isPrimary)return
- const q=point(e)
+ const q=drag?.draggable&&!pen?point(e,false):point(e)
  if(pen){
   canvas.style.cursor='crosshair'
   if(stroke&&performance.now()-last>28){send({...q,line:2});ink({...q,cursor:me,line:2});last=performance.now()}
   return
  }
  if(drag?.draggable&&Math.hypot(drag.x-q.x,drag.y-q.y)>2)drag.moved=true
- if(!drag&&hover!==q.i){
+ if(solo&&!drag&&hover!==q.i){
   if(hover)send({...q,event:'out',i:hover})
   if(q.i)send({...q,event:'over'})
   hover=q.i
  }
  canvas.style.cursor=q.draggable?'grab':q.i?'pointer':'default'
- if(performance.now()-last<32)return
+ if(!drag&&performance.now()-last<16)return
  last=performance.now()
  if(drag?.moved)send({...q,i:drag.i,event:'drag'})
  else if(!solo)send({x:q.x,y:q.y})
@@ -162,9 +170,10 @@ canvas.onpointermove=e=>{
 function drop(e){stroke=false;
  if(!drag||!e.isPrimary)return
  const q=point(e)
+ if(drag.draggable&&Math.hypot(drag.x-q.x,drag.y-q.y)>2)drag.moved=true
  if(drag.moved)send({...q,i:drag.i,event:'drag'})
- send({...q,i:drag.i,event:e.type==='pointercancel'||drag.moved||drag.i!==q.i?'cancel':'up'})
+ send({...q,i:drag.i,event:e.type!=='pointerup'||drag.moved||drag.i!==q.i?'cancel':'up'})
  drag=null
 }
-canvas.onpointerup=canvas.onpointercancel=drop
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=drop
 canvas.onpointerleave=()=>{if(hover&&!drag){send({i:hover,event:'out',x:0,y:0});hover=0}}

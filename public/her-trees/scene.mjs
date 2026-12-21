@@ -1,8 +1,8 @@
 import {engine} from './engine.mjs'
-export function create(world,saved,emit){
+export function create(world,saved,emit,random){
  let changed=true,previous='',game
  const anim={},fx=[]
- game=engine(world,()=>changed=true,(i,x,stop)=>{if(x)fx.push([i,x.audio,x.volume,x.pitch,stop,x.loop])},saved)
+ game=engine(world,()=>changed=true,(i,x,stop)=>{if(x)fx.push([i,x.audio,x.volume,x.pitch,stop,x.loop])},saved,undefined,random)
  const {N,events,active}=game
  const has=(i,t)=>events.has(i+'/'+t)
  const selectable=i=>N[i].button||N[i].slider||['OnPointerClick','OnDrag','OnPointerDown','OnButtonClick','OnPointerUp'].some(t=>has(i,t))
@@ -32,7 +32,7 @@ export function create(world,saved,emit){
      if(t.type==='DOFade')A=m.value=mix(A)
      else if(t.type==='DOScale')S=T=m.value=mix(S)
      else Y=m.value=mix(Y)
-    }else m.t=t
+    }else m.value=t.type==='DOFade'?A:t.type==='DOScale'?S:Y
    }
    const c=Math.cos(rotation),s=Math.sin(rotation)
    x+=X*sx*c-Y*sy*s;y+=X*sx*s+Y*sy*c;sx*=S;sy*=T;rotation+=a.angle*Math.PI/180
