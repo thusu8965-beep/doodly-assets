@@ -1,6 +1,6 @@
 // Interpreter for the declarative event and state graphs in the supplied scene.
 // No Unity binaries or dynamically evaluated code run on the client.
-export function engine(world,render,play,initial={},trace=()=>{}){
+export function engine(world,render,play,initial={},trace=()=>{},random=Math.random){
 const {G,macros,scene}=world,N=structuredClone(world.nodes)
 const saved=Object.assign(structuredClone(world.saved),initial),active=new Set(), machines=new Map(), starts=new Set()
 let mouse={x:0,y:0},held=false,time=0,delay=[],step=1/60,budget=0,dead=false
@@ -170,7 +170,7 @@ function run(f,link,cache){
      case 'SetActive':return activate(obj,A)
      case 'Play':if(x?.audio){x.playing=time+1;play(obj,x)}return
      case 'Stop':if(x){x.playing=0;play(obj,x,true)}return
-     case 'Range':return A+Math.random()*(B-A)
+     case 'Range':return A+random()*(B-A)
      case 'Rotate':if(x){x.angle+=C||0;changed(obj)}return
      case '.ctor':if(u.a[0]==='r')return {r:A,g:B,b:C,a:args[3]};return {x:A,y:B,z:C||0}
      case 'Euler':return {angle:C??A?.z??0}
