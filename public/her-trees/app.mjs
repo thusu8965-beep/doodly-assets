@@ -162,8 +162,7 @@ canvas.onpointermove=e=>{
   hover=q.i
  }
  canvas.style.cursor=q.draggable?'grab':q.i?'pointer':'default'
- if(!drag&&performance.now()-last<16)return
- last=performance.now()
+ // The network sender coalesces moves and always sends the final point.
  if(drag?.moved)send({...q,i:drag.i,event:'drag'})
  else if(!solo)send({x:q.x,y:q.y})
 }
