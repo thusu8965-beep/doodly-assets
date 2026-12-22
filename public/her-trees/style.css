@@ -29,3 +29,28 @@ header a{color:inherit;text-decoration:none}
 @media(prefers-reduced-motion:reduce){.cursor{transition:none}}
 .tap{position:absolute;width:24px;height:24px;border:2px solid;border-radius:50%;transform:translate(-50%,-50%);animation:tap-feedback .5s ease-out forwards}
 @keyframes tap-feedback{from{transform:translate(-50%,-50%) scale(.45);opacity:1}to{transform:translate(-50%,-50%) scale(1.4);opacity:0}}
+.roomButtons{display:grid;grid-template-columns:1fr 1.2fr;gap:9px;margin:12px 0}
+.roomButtons button{padding:11px 6px}
+#browse,.roomButtons #create:hover,#rooms button{border-color:#dfbc8270;color:#efcd94}
+#newOptions{margin-top:15px;border-top:1px solid #fff2;padding-top:12px;color:#d6d2c6;font-size:14px}
+#newOptions summary{cursor:pointer}
+#mode{float:right;color:#dfbc82}
+#newOptions label,.toggle{margin:12px 0}
+input[type=checkbox]{display:inline-block;width:auto;accent-color:#dfbc82;margin:0 9px 0 0;vertical-align:middle}
+#roomPanel .toggle{display:block}
+#roomPanel input[type=text],#editTitle{margin:6px 0 16px}
+#directory h2,#roomPanel h2{font:32px Georgia;margin:6px 0 20px}
+#directory,#roomPanel{max-height:90dvh;overflow:auto}
+#rooms article{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0;border-top:1px solid #fff2}
+#rooms span{display:block;font-size:13px;color:#b9baae}
+#rooms strong,#peers{overflow-wrap:anywhere}
+#rooms button{padding:8px 14px}
+#dirNote,#roomPanel p{font-size:14px}
+#closeRoom{color:#ffb9a8}
+#manageNote{color:#eec48f}
+@media(max-width:600px){#directory,#roomPanel{padding:18px}#roomPanel button{font-size:13px;padding:9px}nav{flex-wrap:wrap;height:auto;padding:5px 0}#title{display:none}.roomButtons{font-size:14px}}
+#saveRoom{color:#211f1a}
+#directory .row button,#roomPanel .row button{flex:none}
+#rooms article>div{min-width:0}
+#directory input[type=search]{flex:1}
+@media(max-width:360px){#roomPanel .row{gap:4px}#directory .row button{padding:9px}}

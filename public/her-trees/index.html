@@ -4,14 +4,31 @@
 <section class="art"><img src="media/781.webp" alt="HER TREES Puzzle Dream"><p>stone　 /　 Bản chuyển thể HTML5 · 1.5</p></section>
 <section class="box"><div class="label">GIẢI ĐỐ　 /　 1–6 NGƯỜI</div><h1>Bước vào giấc mơ</h1><p>Quan sát bức tranh, chạm và kéo các vật để tìm thứ tự ký hiệu trên cây.</p>
 <label>Tên của bạn<input id="name" maxlength="20" placeholder="Người lữ hành"></label><button id="solo" disabled class="primary">Chơi một mình　→</button>
-<button id="create" disabled>Tạo phòng cùng bạn</button><div class="row"><input maxlength="180" id="code" autocomplete="off" placeholder="Mã phòng hoặc link" aria-label="Mã phòng"><button id="join" disabled>Tham gia</button></div>
+<details id="newOptions"><summary>Tùy chọn phòng <span id="mode">Riêng tư</span></summary>
+<label>Tên phòng<input id="roomTitle" maxlength="40" placeholder="Ví dụ, Những nhánh cây"></label>
+<label class="toggle"><input type="checkbox" id="publicRoom">Hiện trong danh sách công khai</label></details>
+<div class="roomButtons"><button id="create" disabled>Tạo phòng</button><button id="browse" disabled>Danh sách phòng</button></div><div class="row"><input maxlength="180" id="code" autocomplete="off" placeholder="Mã phòng hoặc link" aria-label="Mã phòng"><button id="join" disabled>Tham gia</button></div>
 <p id="resume"></p></section></main>
-<main id="play" hidden><nav><button id="leave">← Rời bàn</button><small id="title">HER TREES　/　PUZZLE DREAM</small><div class="space"></div><button id="pen" hidden>✎ Vẽ</button><button id="invite" hidden></button><button id="full">⛶ Phóng to</button></nav>
+<main id="play" hidden><nav><button id="leave">← Rời bàn</button><small id="title">HER TREES　/　PUZZLE DREAM</small><div class="space"></div><button id="manage" hidden>Phòng</button><button id="pen" hidden>✎ Vẽ</button><button id="invite" hidden></button><button id="full">⛶ Phóng to</button></nav>
 <div id="table"><section id="stage"><canvas width="1920" height="1080"></canvas><div id="cursors"></div></section>
 <aside hidden><strong id="count"></strong><div id="names"></div><div id="messages" role="log"></div><form><input maxlength="220" placeholder="Nhắn cho bạn…" aria-label="Tin nhắn"><button>↑</button></form></aside></div>
 <footer><span id="guide">Chạm biểu tượng cây bên phải để bắt đầu.</span><span id="saved"></span></footer></main>
 <dialog><h2>Giải mã giấc mơ</h2><p>Chạm cái cây nhỏ bên phải tựa game để bắt đầu. Chạm các vật trong tranh để đến gần. Khi con trỏ đổi thành bàn tay, thử kéo vật để tìm dấu vết.</p><p>Chọn các ký hiệu ở bên phải theo thứ tự bạn tìm được. Chạm cây phía trên để xác nhận. Bạn có thể thử lại khi đoán sai.</p><p>Chọn Mời để sao chép link phòng. Ai có liên kết cũng có thể tham gia nếu còn chỗ. Trong phòng chung, mỗi người có một màu riêng. Nhấp chuột phải hoặc giữ Shift rồi chạm để đánh dấu. Bật Vẽ để phác đường đi. Nét sẽ tự mờ sau 5 giây. Trên điện thoại, xoay ngang để xem rõ hơn.</p><button id="close" class="primary">Đã hiểu</button></dialog>
 <dialog id="settings"><h2>Trong giấc mơ</h2><p id="details"></p><label>Âm lượng<input type="range" id="volume" min="0" max="100" value="48"></label><div class="row"><button id="return" class="primary">Tiếp tục</button><button id="reset">Xóa bản lưu</button><button id="quit">Rời bàn</button></div></dialog>
+<dialog id="directory" aria-labelledby="dirTitle">
+<div class="row"><small class="label">HER TREES　/　ONLINE</small><div class="space"></div><button id="doneDir" aria-label="Đóng danh sách">✕</button></div>
+<h2 id="dirTitle">Phòng công khai</h2><div class="row"><input id="filterRoom" type="search" placeholder="Tìm tên phòng" aria-label="Tìm tên phòng"><button id="refresh">Làm mới</button></div>
+<p id="dirNote" role="status"></p><div id="rooms"></div>
+</dialog>
+<dialog id="roomPanel" aria-labelledby="panelTitle">
+<div class="row"><small class="label" id="ownerLabel"></small><div class="space"></div><button id="donePanel" aria-label="Đóng cài đặt">✕</button></div>
+<h2 id="panelTitle">Quản lý phòng</h2>
+<label>Tên phòng<input id="editTitle" maxlength="40" required></label>
+<label class="toggle"><input type="checkbox" id="editListed">Hiện trong danh sách công khai</label>
+<label class="toggle"><input type="checkbox" id="editLocked">Khóa phòng, chặn người mới</label>
+<p id="peers"></p><p>Khi chủ rời bàn, người vào sớm nhất tiếp quản. Phòng tự xóa khi người cuối cùng rời bàn.</p>
+<p id="manageNote" role="status"></p><div class="row"><button id="closeRoom">Đóng phòng</button><div class="space"></div><button class="primary" id="saveRoom">Lưu thay đổi</button></div>
+</dialog>
 <div role="status" id="toast" hidden></div><dialog id="accountBox"><h2>Tài khoản Doodly</h2><p id="status">Doodly lưu riêng tiến độ cá nhân và phòng gần nhất. Dùng tên đăng nhập và mật khẩu Doodly để lưu tiến độ trên các thiết bị. Bạn có thể chơi với tên khách.</p>
 <form id="signin"><label>Tên đăng nhập<input id="username" autocomplete="username" maxlength="24" required></label><label>Mật khẩu<input type="password" id="password" autocomplete="current-password" required></label><label><input type="checkbox" id="remember"> Ghi nhớ đăng nhập</label><button class="primary">Đăng nhập</button></form>
 <button id="logout" hidden>Đăng xuất</button> <button id="dismiss">Đóng</button></dialog><script src="/config.js"></script><script src="/profile.js"></script><script type="module"  src="app.mjs"></script></body></html>
