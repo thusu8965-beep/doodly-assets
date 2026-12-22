@@ -55,12 +55,12 @@ export function painter(canvas){
   item.time=clock;return item
  }
  const motions=new Map()
- function motion({seat,i,x,y,X,Y,remote}){
+ function motion({seat,i,x,y,X,Y,remote,settled}){
   if(!i)motions.delete(seat)
   else{
    const old=motions.get(seat)
    const dx=X-x,dy=Y-y
-   const smooth=remote&&old?.i===i&&performance.now()-old.at<110
+   const smooth=remote&&!settled&&old?.i===i&&performance.now()-old.at<110
    motions.set(seat,{i,dx:smooth?old.dx:dx,dy:smooth?old.dy:dy,tx:dx,ty:dy,at:performance.now()})
   }
   request()
@@ -68,7 +68,7 @@ export function painter(canvas){
  function draw(now){
   dirty=false
   for(const m of motions.values()){
-   const f=Math.min(1,Math.max(0,now-m.at)/24)
+   const f=Math.min(1,Math.max(0,now-m.at)/16)
    if(m.dx!==m.tx||m.dy!==m.ty){
     m.dx+=(m.tx-m.dx)*f;m.dy+=(m.ty-m.dy)*f
     if(f<1)request()

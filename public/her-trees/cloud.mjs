@@ -2,9 +2,9 @@ import {roomSimulation} from './timeline.mjs'
 const cfg=window.DOODLY_CONFIG,auth=window.DoodlyAuth
 const $=k=>document.getElementById(k)
 const token=localStorage.herSession||=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')
-export async function rpc(a){
+export async function rpc(a,managed=false){
  const access=await auth.access()
- const r=await fetch(cfg.url+'/rest/v1/rpc/her_preview_v1',{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},body:JSON.stringify({a:{...a,token}}),cache:'no-store',signal:AbortSignal.timeout(15000)})
+ const r=await fetch(cfg.url+'/rest/v1/rpc/'+(managed?'her_room_v2':'her_preview_v1'),{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},body:JSON.stringify({a:{...a,token}}),cache:'no-store',signal:AbortSignal.timeout(15000)})
  const data=await r.json()
  if(!r.ok)throw Error(data.message||'Không kết nối được Supabase')
  return data
@@ -60,20 +60,20 @@ function realtime(channel,receive,refresh){
  // Retry only the latest unacknowledged pointer position. Gameplay stays
  // on the ordered room RPC and is never submitted through this path.
  const stream=crypto.randomUUID()
- let serial=0,awaiting=null,retry,lastRetry=-Infinity
+ let serial=0,awaiting=null,retry,lastRetry=-Infinity,ackAt=0,timeout=130
  function track(payload){
   clearTimeout(retry)
-  awaiting=String(ref)
+  awaiting=String(ref);ackAt=performance.now()
   if(payload.line||payload.tap||payload.pin)return
   retry=setTimeout(()=>{
-   if(closed||!awaiting||performance.now()-lastRetry<500)return
+   if(closed||!awaiting)return
    lastRetry=performance.now()
    fetch(cfg.url+'/realtime/v1/api/broadcast',{
     method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json'},
     body:JSON.stringify({messages:[{topic:topic.slice(9),event:'signal',payload}]}),
     signal:AbortSignal.timeout(1800)
    }).catch(()=>{})
-  },165)
+  },Math.max(payload.release?95:timeout,lastRetry+ (payload.release?130:500)-performance.now()))
  }
  let sock,ref=0,online=false,closed=false,beat,attempts=0
  const tx=(event,payload,t=topic)=>{if(sock.readyState===1)sock.send(JSON.stringify({topic:t,event,payload,ref:String(++ref)}))}
@@ -88,7 +88,11 @@ function realtime(channel,receive,refresh){
    const m=JSON.parse(e.data)
    if(m.topic!==topic)return
    if(m.event==='phx_reply'&&m.payload?.status==='ok'){
-    if(String(m.ref)===awaiting){clearTimeout(retry);awaiting=null}
+    if(String(m.ref)===awaiting){
+     clearTimeout(retry);awaiting=null
+     const rtt=performance.now()-ackAt
+     timeout=Math.max(95,Math.min(165,timeout*.75+(rtt+32)*.25))
+    }
     if(!online){
      online=true;attempts=0;refresh()
      for(const m of waiting.splice(0))if(performance.now()-m.at<1500)tx('broadcast',m.data)
@@ -110,7 +114,10 @@ function realtime(channel,receive,refresh){
   }
   else if(payload.line||payload.pin){if(waiting.length>=40)waiting.shift();waiting.push({data,at:performance.now()})}},get online(){return online},close(){closed=true;clearTimeout(retry);clearInterval(beat);sock.close()}}
 }
-export async function connectRoom(name,code,seed,update,toast){
+export const listRooms=()=>rpc({op:'list'},true)
+export async function connectRoom(name,code,seed,update,toast,options={}){
+ let managed=true
+ const call=data=>rpc(data,managed)
  const world=await fetch('world.json').then(r=>r.json())
  function clean(raw){
   let result={}
@@ -122,7 +129,15 @@ export async function connectRoom(name,code,seed,update,toast){
   return result
  }
  const start=performance.now()
- const first=await rpc({op:code?'join':'create',name,code,seed:clean(seed)})
+ let first
+ try{
+  first=await call({op:code||options.listing?'join':'create',name,code,seed:clean(seed),...options})
+ }catch(e){
+  if(!code||!e.message.includes('không tồn tại'))throw e
+  managed=false
+  first=await call({op:'join',name,code})
+ }
+ if(first.closed)throw Error('Phòng đã hết hạn.')
  code=first.code
  const me=first.me,game=await roomSimulation(world,clean(first.seed),update,()=>toast('Hãy tải lại trang để kết nối lại với phòng.'))
  let since=0,closed=false,queue=Promise.resolve(),wire,lastSync=0,wasOffline=false,drag=null,timer
@@ -148,7 +163,7 @@ export async function connectRoom(name,code,seed,update,toast){
   else best+=2
   if(data.ms>=membershipAt){
    membershipAt=data.ms
-   update({members:data.members||[]})
+   update({members:data.members||[],lobby:data.lobby})
   }
   const actions=[],finished=[]
   for(const a of data.events){
@@ -173,9 +188,10 @@ export async function connectRoom(name,code,seed,update,toast){
    if(closed)return
    let result,sent
    for(let n=0;n<2;n++){
-    try{sent=performance.now();result=await rpc({op,name,code,since,event,nonce});break}
+    try{sent=performance.now();result=await call({op,name,code,since,event,nonce});break}
     catch(e){if(n)throw e;await new Promise(r=>setTimeout(r,500))}
    }
+   if(result.closed){end();return}
    consume(result,sent)
    if(op==='post')wire.send({rev:result.rev})
   }
@@ -189,6 +205,13 @@ export async function connectRoom(name,code,seed,update,toast){
   syncing=true;lastSync=Date.now()
   request('sync').finally(()=>{syncing=false;if(again){again=false;sync()}})
  }
+ function end(){
+  if(closed)return
+  shutdown()
+  wire.close()
+  update({closed:true})
+ }
+ let releaseTimer
  const samples=new Map()
  function broadcast(m){
   if(!m||closed)return
@@ -202,9 +225,17 @@ export async function connectRoom(name,code,seed,update,toast){
   }
   if(m.move&&Number.isInteger(m.move.i)&&Number.isFinite(m.move.x)&&Number.isFinite(m.move.y)
      &&Math.abs(m.move.x)<=480&&Math.abs(m.move.y)<=270&&Number.isInteger(m.move.base)&&m.move.base>=(lastDrop.get(m.move.i)||0)){
-   preview(m.cursor,{i:m.move.i,x:m.move.x,y:m.move.y,X:m.x,Y:m.y})
+   preview(m.cursor,{i:m.move.i,x:m.move.x,y:m.move.y,X:m.x,Y:m.y,settled:m.settled===true})
+   // If a delayed revision notice is holding up a drop, read the ordered
+   // log instead of waiting for the next periodic poll.
+   if(m.release===true&&!releaseTimer){
+    releaseTimer=setTimeout(()=>{
+     releaseTimer=null
+     if(previews.has(m.cursor)&&m.move.base>=(lastDrop.get(m.move.i)||0))sync()
+    },280)
+   }
   }
-  update({x:m.x,y:m.y,cursor:m.cursor,tap:m.tap===true,pin:m.pin===true,line:m.line===1||m.line===2?m.line:0})
+  update({x:m.x,y:m.y,cursor:m.cursor,settled:m.settled===true,tap:m.tap===true,pin:m.pin===true,line:m.line===1||m.line===2?m.line:0})
  }
  update({me,code,chat:[]});consume(first,start,true)
  wire=realtime(first.channel,broadcast,()=>{wire.send({refresh:true});sync()})
@@ -217,11 +248,17 @@ export async function connectRoom(name,code,seed,update,toast){
  }
  requestAnimationFrame(frame)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+ function shutdown(){
+  for(const seat of previews.keys())clear(seat)
+  clearTimeout(releaseTimer);clearTimeout(trailing);clearInterval(heartbeat)
+  clearInterval(poll);clearTimeout(timer);closed=true;game.close?.()
+ }
  let signalAt=-Infinity,trailing,heartbeat,latest
- function flush(){
+ function flush(settled=false){
   clearTimeout(trailing);trailing=null
   if(!latest||closed)return
   signalAt=performance.now()
+  if(settled)latest.settled=true
   wire.send(latest);latest=null
  }
  function signal(payload,urgent){
@@ -229,10 +266,11 @@ export async function connectRoom(name,code,seed,update,toast){
   const age=performance.now()-signalAt
   // Coalesce rapid moves, but release the last sample as soon as motion
   // pauses. A pointer-up always takes priority over buffered movement.
-  const interval=payload.move?32:60
-  if(urgent||age>=interval){flush();return}
+  const interval=payload.move?32:50
+  if(urgent||age>=interval){flush(urgent);return}
   clearTimeout(trailing)
-  trailing=setTimeout(flush,Math.min(interval-age,20))
+  const remaining=interval-age
+  trailing=setTimeout(()=>flush(remaining>=18),Math.min(remaining,18))
  }
  return {
   send(a){
@@ -240,15 +278,16 @@ export async function connectRoom(name,code,seed,update,toast){
    const {i,x,y,event}=a
    if(!Number.isFinite(x)||!Number.isFinite(y))return
    if(event==='down')drag={i,x,y}
+   const starting=event==='drag'&&drag&&!drag.drag
    if((event==='drag'||a.moved)&&drag){
     drag.drag=true
     preview(me,{...drag,X:x,Y:y})
    }
    const finish=event==='up'||event==='cancel'
    const move=drag?.drag?{i:drag.i,x:drag.x,y:drag.y,base:since}:undefined
-   const payload={cursor:me,x:Math.round(x*100)/100,y:Math.round(y*100)/100,pin:a.pin,line:a.line,move,tap:event==='up'}
+   const payload={cursor:me,x:Math.round(x*100)/100,y:Math.round(y*100)/100,pin:a.pin,line:a.line,move,release:finish&&!!move,tap:event==='up'}
    if(payload.tap)update(payload)
-   signal(payload,a.pin||a.line||finish||event==='down')
+   signal(payload,starting||a.pin||a.line||finish||event==='down')
    clearInterval(heartbeat)
    if(move&&!finish)heartbeat=setInterval(()=>{
     if(!drag)return
@@ -260,11 +299,19 @@ export async function connectRoom(name,code,seed,update,toast){
     if(event==='up'||p.drag)request('post',{...p,X:x,Y:y})
    }
   },
+  async manage(settings){
+   if(!managed||closed)return
+   const sent=performance.now()
+   const result=await call({op:settings.close?'close':'manage',...settings,code,since})
+   wire.send({refresh:true})
+   if(result.closed)end()
+   else consume(result,sent)
+  },
   async close(){
-   for(const seat of previews.keys())clear(seat)
-   clearTimeout(trailing);clearInterval(heartbeat)
-   clearInterval(poll);clearTimeout(timer);await queue;closed=true;game.close?.()
-   try{await rpc({op:'leave',code})}finally{wire.send({refresh:true});wire.close()}
+   await queue
+   if(closed)return
+   shutdown()
+   try{await call({op:'leave',code})}finally{wire.send({refresh:true});wire.close()}
   }
  }
 }
