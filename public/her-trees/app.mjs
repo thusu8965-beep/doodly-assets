@@ -179,9 +179,9 @@ function update(m){
 
   if(!m.blocked)persist(solo?'solo':'party',m.saved,toast)
 
-  $('saved').textContent=m.score+' / 43 bí ẩn'+(m.finished?' · Kết thúc':'')
+  $('saved').textContent=m.score+' / 43 bí ẩn'+(m.finished&&m.score===43?' · Kết thúc':'')
   const has=i=>m.shapes.some(a=>a[8]===i)
-  $('guide').textContent=m.blocked?'Đang chuyển cảnh…':m.finished?'Đã tới căn phòng cuối. Khám phá những vật còn lại trong phòng.':has(56)?'Chạm biểu tượng cây bên phải để bắt đầu.':m.pass?'Đã chọn '+m.pass.split('').join(' · ')+'　/　Chạm cây để xác nhận.':m.shapes.some(a=>a[10])?'Kéo vật trong tranh để tìm manh mối.':m.keys?'Chọn ký hiệu theo thứ tự, sau đó chạm cây để xác nhận.':'Chạm vào một chi tiết trong tranh để khám phá.'
+  $('guide').textContent=m.blocked?'Đang chuyển cảnh…':m.finished&&has(3596)&&m.score<43?'Chạm hai lần vào cuốn sách nghiêng dưới bàn bên trái để xem các câu còn thiếu.':m.finished&&has(3268)?'Chạm lại vào cuốn sách để mở.':m.finished&&m.score===43&&!has(56)?'Đã tới căn phòng cuối. Khám phá những vật còn lại trong phòng.':has(56)?'Chạm biểu tượng cây bên phải để bắt đầu.':m.pass?'Đã chọn '+m.pass.split('').join(' · ')+'　/　Chạm cây để xác nhận.':m.shapes.some(a=>a[10])?'Kéo vật trong tranh để tìm manh mối.':m.keys?'Chọn ký hiệu theo thứ tự, sau đó chạm cây để xác nhận.':'Chạm vào một chi tiết trong tranh để khám phá.'
  }
 }
 async function openGame(mode,code='',options={}){

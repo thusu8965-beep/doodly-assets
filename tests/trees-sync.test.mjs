@@ -31,6 +31,10 @@ test('shared timeline reproduces 43 puzzles on delayed clients and rejoin',()=>{
  b.commit(log,end,true)
  assert.equal(first.score,43)
  assert.equal(first.finished,true)
+ for(const frame of [first,last]){
+  assert.equal(frame.blocked,false)
+  assert.ok(frame.shapes.some(shape=>shape[8]===3596),'book must be interactive')
+ }
  assert.deepEqual(first.saved,last.saved)
  assert.deepEqual(first.shapes,last.shapes)
 })
