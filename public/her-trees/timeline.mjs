@@ -2,11 +2,14 @@ import {create} from './scene.mjs'
 
 // Only committed inputs enter the simulation. Mouse move, hover and packet
 // arrival times must never affect the outcome of a replay.
-const hz=60, gap=30*hz
+const hz=60, idleLimit=30*hz
+// The last door (2453) plays a 32.35 s sequence before enabling the book.
+// Keep the longer budget for this transition in live play and in replay.
+const lastDoor=2453, endRoomLimit=60*hz
 const frameOf=ms=>Math.round(ms*hz/1000)
 export function timeline(world,seed,emit){
  const log=[]
- let prev=0,end=0,live,backup,quiet=false,lastFrame
+ let gap=idleLimit,prev=0,end=0,live,backup,quiet=false,lastFrame
  function replica(){
   let state=0x19ae7831
   const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
@@ -37,6 +40,7 @@ export function timeline(world,seed,emit){
   const t=frameOf(a.ms)
   end+=Math.min(gap,Math.max(0,t-prev));prev=Math.max(prev,t)
   log.push({at:end,a})
+  gap=a.i===lastDoor?endRoomLimit:idleLimit
  }
  // Keep a second simulation at the last confirmed action. Late packets can
  // rewind to it without applying a click to the wrong scene or playing it twice.
