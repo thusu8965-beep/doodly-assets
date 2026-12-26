@@ -1,0 +1,67 @@
+<!doctype html><html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bi-a 3D · Doodly</title><link rel="stylesheet" href="style.css"><link rel="icon" href="/icon.svg">
+</head><body>
+<div id="stage"></div>
+<header>
+<div class="brand"><button id="home" title="Bàn chơi" aria-label="Bàn chơi">☰</button><div>Bi-a 3D<small>DOODLY CLUB · 9 FT</small></div></div>
+<div id="players"><div class="side"><img src="/avatars/fox.webp" alt=""><div><b></b><div class="dots"></div></div></div>
+<em>VS</em>
+<div class="side"><img src="/avatars/panda.webp" alt=""><div><b></b><div class="dots"></div></div></div></div>
+<nav><button id="shop" title="Cửa hàng" aria-label="Cửa hàng"><svg viewBox="0 0 24 24"><path d="M4 8h16l1 13H3zM8 10V6a4 4 0 018 0v4"/></svg></button><button id="sound" title="Âm thanh" aria-label="Âm thanh"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="menu" title="Câu lạc bộ" aria-label="Luật và chế độ chơi">♛</button></nav>
+</header>
+<aside><button id="mode">Đấu máy ⌄</button><span id="message" aria-live="polite"></span><button hidden id="call">Chọn lỗ</button></aside>
+<footer>
+<section><button id="left" aria-label="Xoay trái">↶</button><button id="top" title="Đổi góc nhìn" aria-label="Đổi góc nhìn"><svg viewBox="0 0 24 24"><path d="M2 8h5l2-3h6l2 3h5v12H2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="right" aria-label="Xoay phải">↷</button></section>
+<section><button id="spin" title="Ép phê" aria-label="Ép phê"><i></i></button><button id="minus" aria-label="Chỉnh trái">−</button><span>Ngắm</span><button id="plus" aria-label="Chỉnh phải">+</button></section>
+<section class="force"><label>Lực đánh <b id="val"></b><input type="range" id="power" min="4" max="100" value="82"></label><button id="shoot">Đánh <span>➜</span></button></section>
+</footer>
+
+
+<button hidden id="chatToggle" aria-label="Chat phòng" aria-expanded="false" aria-controls="chatBox"><svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H10l-6 4v-4H3V5a1 1 0 0 1 1-1Z M8 9h8 M8 13h5"/></svg>Chat<b hidden id="badge"></b></button>
+<div id="chatBox" hidden>
+<div class="chatHead">Chat phòng<button id="hideChat" aria-label="Thu gọn chat">×</button></div>
+<div id="messages" role="log" aria-live="polite"></div>
+<form id="chatForm"><input id="say" placeholder="Nhắn cho cả phòng…" aria-label="Tin nhắn" maxlength="240" autocomplete="off" required><button id="sendChat" class="primary" aria-label="Gửi tin nhắn" type="submit">Gửi</button></form>
+<div id="chatError" role="status"></div>
+</div>
+<dialog id="panel">
+<button class="close" id="close" aria-label="Đóng">×</button>
+<small>DOODLY CLUB · BÀN POOL 9 FT</small>
+<h2 id="heading">Chọn bàn</h2>
+<div class="tabs"><button data-tab="games">Chơi</button><button data-tab="network">Phòng Online</button><button data-tab="store">Cửa hàng</button><button data-tab="cup">Giải đấu</button><button data-tab="rank">Xếp hạng</button><button data-tab="user">Tài khoản</button></div>
+<div id="games" class="page">
+<div id="types"></div>
+<p id="guide"></p>
+<div class="row"><button id="cpu">Đấu máy</button><button id="duo">Chung máy</button><button class="primary" data-tab="network">Mời bạn</button></div>
+<p>Chạm hoặc kéo trên bàn để ngắm. Nút ± tinh chỉnh góc. Nhấn bi trắng để chỉnh ép phê. Bấm máy ảnh để đổi giữa góc nghiêng, trên cao và sát mặt bàn.</p>
+<div class="row"><button id="library">← Kho trò chơi</button><button id="crowd">Khán giả · Bật</button></div>
+</div>
+<div id="network" class="page" hidden>
+<div id="lobby"><label>Tên hiển thị<input id="nickname" maxlength="18"></label>
+<div class="row"><select id="rule"></select><select id="size"><option value="2">1 đấu 1</option><option value="4">2 đấu 2</option></select><button id="create" class="primary">Tạo phòng</button></div>
+<p>Mời bạn bè bằng liên kết hoặc mã phòng. Với 2 đấu 2, ghế 1 và 3 cùng đội, ghế 2 và 4 cùng đội. Đồng đội thay nhau sau mỗi cú đánh.</p>
+<div class="row"><input id="code" placeholder="Mã 6 chữ số" inputmode="numeric" maxlength="6"><button id="join">Vào phòng</button></div></div>
+<div id="waiting" hidden><h3 id="roomName"></h3>
+<div class="row"><input readonly id="link"><button id="copy">Sao chép</button></div><p id="seats"></p>
+<p id="notice">Bàn tự bắt đầu khi đủ người. Rời ván đang chơi sẽ đóng phòng cho mọi người.</p>
+<div class="row"><button id="lobbyChat">Chat</button><button id="resume">Xem bàn</button><button id="leave">Rời phòng</button></div></div>
+</div>
+<div id="store" class="page" hidden><p id="wallet"></p><div id="catalog"></div></div>
+<div id="cup" class="page" hidden>
+<p>Giải loại trực tiếp cho 4 cơ thủ chung máy. Hai trận bán kết và một trận chung kết.</p>
+<div id="entries"><input value="Cơ thủ 1"><input value="Cơ thủ 2"><input value="Cơ thủ 3"><input value="Cơ thủ 4"></div>
+<div class="row"><select id="format"></select><button id="beginCup" class="primary">Khai mạc</button></div>
+<div id="bracket"></div></div>
+<div id="rank" class="page" hidden><p>Thành tích 1v1 và 2v2 trong phòng Online. Thắng +16 điểm, thua −16 điểm.</p><div id="board"></div></div>
+<div id="user" class="page" hidden><h3 id="who"></h3><p id="record"></p>
+<form id="login"><input id="username" placeholder="Tài khoản Doodly" autocomplete="username" required><input type="password" id="password" placeholder="Mật khẩu" autocomplete="current-password" required><button class="primary">Đăng nhập</button></form>
+<button id="logout" hidden>Đăng xuất</button><p id="privacy"></p></div>
+<div id="english" class="page" hidden>
+<div id="pad"><i></i></div><p id="effect"></p>
+<div class="row"><button id="reset">Đánh tâm</button><button id="ok" class="primary">Áp dụng</button></div>
+<p>Chấm trên để bi chạy tới, dưới để kéo lùi. Trái và phải điều chỉnh góc bật băng. Xoáy giảm dần khi bi lăn.</p></div>
+<div id="pocket" class="page" hidden><p>Chọn lỗ để đưa bi 10 vào. Tên vị trí tính theo góc bàn ban đầu trên máy tính.</p><div id="holes"></div></div>
+<div id="warning" role="status"></div>
+</dialog>
+<script src="/config.js"></script><script src="/profile.js"></script><script type="module" src="game.mjs"></script></body></html>
