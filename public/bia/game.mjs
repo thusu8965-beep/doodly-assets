@@ -443,7 +443,8 @@ async function join(op){
  if(joining||room)return
  joining=true
  try{
-  if(!account)profile(await api('name',{name:$('nickname').value}))
+  const nickname=$('nickname').value.trim()
+  if(!account&&nickname)profile(await api('name',{name:nickname}))
   const data=await api(op,{mode:$('rule').value,size:+$('size').value,code:$('code').value.trim()})
   history.replaceState(null,'','?room='+data.code)
   sync(data)
