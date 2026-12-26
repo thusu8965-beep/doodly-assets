@@ -1,16 +1,19 @@
+import {connect,sharedClock,matches,flightTime,validPreview} from './shared.mjs'
 import {create,begin,settle,seat,auto,legal,modes,catalog} from './match.mjs'
 import {step,free,DT} from './physics.mjs'
 import {view,colors} from './view.mjs'
 const $=id=>document.getElementById(id),table=view($('stage')),sides=[...document.querySelectorAll('.side')]
 const text=(id,value)=>$(id).textContent=value
-let g,phase,angle,bot,names,shot,action,drag,muted=false,audio,lastSound=0,lastDraw,clock=0,debt=0,remoteEnd
+let g,phase,angle,bot,names,shot,action,drag,muted=false,audio,lastSound=0,lastDraw,clock=0,debt=0
 let side=0,follow=0,call=0,selected='8',room=null,joining=false,polling=false,cup=null,info,account=false
 const panel=$('panel')
 
 const token=localStorage.poolKey||=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('')
 const myTurn=()=>room?room.me===seat(g)&&room.players.length===g.size:!bot||g.turn===0
 const ready=()=>phase==='aim'&&myTurn()&&!panel.open
-const busy=()=>['strike','move','sending'].includes(phase)
+const timeline=sharedClock()
+let wire,flight,aimPreview,lastSignal=0,lastAim='',queued=false,lastPoll=0,refreshTimer
+const copy=state=>structuredClone(state)
 const nick=()=>info?.p.name||'Bạn'
 const on=(id,f)=>$(id).onclick=async()=>{try{await f()}catch(e){warn(e.message)}}
 const warn=s=>text(panel.open?'warning':'message',s)
@@ -26,12 +29,14 @@ async function api(op,params={}){
  const headers={'Content-Type':'application/json',...(engine?{'x-pool':token}:{apikey:key})}
  if(access)headers.Authorization='Bearer '+access
  const payload=engine?{op,...params}:{a:{op,...params,token}}
- const resp=await fetch(engine?'/api/pool':url+'/rest/v1/rpc/pool_club_v1',{
+ const sent=performance.now()
+ const resp=await fetch(engine?'/api/pool':url+'/rest/v1/rpc/pool_club_v2',{
   method:'POST',headers,body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(15000)
  })
  if(!resp.headers.get('content-type')?.includes('json'))throw Error('Máy chủ đang bận. Thử lại sau.')
  const result=await resp.json()
  if(!resp.ok)throw Error(result.error||result.message||'Kết nối thất bại')
+ if(!engine||op==='create')timeline.record(sent,result?.serverMs)
  return result
 }
 function chatVisible(show){
@@ -159,6 +164,7 @@ function applyStyle(){
  lastDraw=null
 }
 function prepare(){
+ flight=null;aimPreview=null;lastAim=''
  clock=0;drag=false;lastDraw=null;resetSpin();call=0;applyStyle()
  if(g.winner!==null){
   phase='over'
@@ -166,7 +172,7 @@ function prepare(){
   if(room)api('me').then(profile).catch(()=>{})
  }else{
   phase=room&&room.players.length<g.size?'wait':!myTurn()?(room?'other':'think'):g.place?'place':'aim'
-  angle=g.seq?auto(g).angle:0
+  angle=g.seq&&phase==='aim'&&g.mode!=='carom'?auto(g).angle:0
  }
  hud()
 }
@@ -175,12 +181,54 @@ function start(cpu=false,players=null,mode=selected){
  panel.close();bot=cpu
  if(!players)cup=null
  names=players||[info?.account?nick():cpu?'Bạn':'Người 1',cpu?'Máy':'Người 2']
- g=create(mode);remoteEnd=null
+ g=create(mode)
  $('power').value=82;$('power').oninput()
  prepare()
 }
-function strike(a,end){
- action=a;remoteEnd=end;phase='strike';angle=a.angle;clock=0;drag=false
+function controls(){
+ const {x,y}=g.balls[0]
+ return {angle,power:+$('power').value,side,follow,call,...(g.place?{x,y}:{})}
+}
+function beginFlight(a,start,rev,confirmed=false){
+ flight={start,rev,confirmed,timeout:performance.now()+6500}
+ aimPreview=null
+ strike(a)
+}
+function finishFlight(){
+ g=copy(room.g);prepare()
+}
+function signal(m){
+ if(!room||!m)return
+ if(m.kind==='refresh'){
+  if(!m.rev||m.rev>room.rev||m.msgId>latest)schedule()
+  return
+ }
+ if(m.rev!==room.rev||m.by!==seat(room.g)||room.me===m.by||m.round!==room.round)return
+ if(m.kind==='cancel'){
+  if(flight&&!flight.confirmed){finishFlight();schedule()}
+  return
+ }
+ if(phase!=='other'||!validPreview(g,m.a)||!Number.isFinite(m.at))return
+ const a=m.a
+ if(g.place&&!free(g.balls,a.x,a.y))return
+ if(m.kind==='strike'){
+  const now=timeline.time()
+  beginFlight(a,Math.min(now,Math.max(now-900,m.at)),m.rev)
+ }else if(m.kind==='aim'){
+  aimPreview=a
+  if(g.place)Object.assign(g.balls[0],{x:a.x,y:a.y})
+  lastDraw=null
+ }
+}
+function publishAim(now){
+ if(!wire?.live||phase!=='aim'||now-lastSignal<60)return
+ const a=controls(),key=JSON.stringify(a)
+ if(key===lastAim&&now-lastSignal<1900)return
+ lastSignal=now;lastAim=key
+ wire.send({kind:'aim',by:room.me,round:room.round,rev:room.rev,a,at:timeline.time()})
+}
+function strike(a){
+ action=a;phase='strike';angle=a.angle;clock=0;drag=false
  if(g.place)Object.assign(g.balls[0],{x:a.x,y:a.y})
  hud(names[seat(g)]+' đang đánh')
 }
@@ -192,13 +240,19 @@ async function shoot(){
  }
  if(!ready())return
  if(window.AudioContext){audio??=new AudioContext();audio.resume()}
- const {x,y}=g.balls[0],a={angle,power:+$('power').value,side,follow,x,y,call}
+ const a=controls()
  if(!room)return strike(a)
- phase='sending';hud('Đang gửi cú đánh…')
+ const {code,rev,round,me}=room,at=timeline.time()
+ beginFlight(a,at,rev)
+ wire?.send({kind:'strike',by:me,round,rev,a,at})
  try{
-  const res=await api('shot',{code:room.code,rev:room.rev,action:a})
+  const res=await api('shot',{code,rev,action:a})
   if(room?.code===res.code)sync(res)
- }catch(e){if(phase==='sending'){phase='aim';hud(e.message)}}
+ }catch(e){
+  if(room?.code!==code||room.rev!==rev)return
+  wire?.send({kind:'cancel',by:me,round,rev})
+  finishFlight();warn(e.message);schedule()
+ }
 }
 function aim(e){
  if(!drag||!ready())return
@@ -346,6 +400,7 @@ async function rank(){
  })
 }
 function disconnect(){
+ wire?.close();wire=null;flight=null;clearTimeout(refreshTimer)
  clearChat();room=null;history.replaceState(null,'',location.pathname)
  $('lobby').hidden=false;$('waiting').hidden=true;start(true)
 }
@@ -353,6 +408,10 @@ function sync(data){
  const old=room
  if(old&&data.rev<old.rev)return
  if(!data.g&&old)data.g=old.g
+ if(!old||old.channel!==data.channel){
+  wire?.close()
+  wire=connect(data.channel,signal,schedule)
+ }
  room=data;names=data.players.map(p=>p.name)
  $('chatToggle').hidden=false
  paintChat(data)
@@ -366,10 +425,19 @@ function sync(data){
  }
  bot=false;cup=null
  if(data.players.length===data.g.size&&(!old||old.players.length<data.g.size))panel.close()
- if(old&&old.round===room.round&&data.g.seq===g.seq+1&&data.last){
-  strike(data.last.action,data.g);return
+ const now=timeline.time()
+ // A prediction never grants a turn. Only the committed revision unlocks input.
+ if(old&&flight&&!flight.confirmed&&flight.rev+1===data.rev&&old.round===data.round&&data.last&&matches(action,data.last.action)){
+  flight.confirmed=true
+  if(data.readyMs<=now)finishFlight()
+  return
  }
- g=data.g;remoteEnd=null;prepare()
+ const before=old?.round===data.round?old.g:data.previous
+ if(before&&data.g.seq===before.seq+1&&data.last&&data.readyMs>now){
+  g=copy(before)
+  beginFlight(data.last.action,data.startedMs??now,data.rev-1,true);return
+ }
+ finishFlight()
 }
 async function join(op){
  if(joining||room)return
@@ -393,21 +461,35 @@ on('leave',async()=>{
  if(!confirm('Rời phòng? Ván đang chơi sẽ đóng cho cả phòng.'))return
  await api('leave',{code:room.code});disconnect()
 })
-setInterval(async()=>{
- if(!room||polling||document.hidden)return
+function schedule(){
+ clearTimeout(refreshTimer)
+ refreshTimer=setTimeout(refresh,Math.max(0,lastPoll+110-performance.now()))
+}
+async function refresh(){
+ if(!room||document.hidden)return
+ if(polling){queued=true;return}
  const code=room.code
- polling=true
+ polling=true;lastPoll=performance.now()
  try{
   const data=await api('state',{code,since:room.rev,after:latest})
-  paintChat(data)
-  if(code===room?.code&&!busy())sync(data)
+  if(code===room?.code)sync(data)
  }catch(e){
   if(room?.code===code){
    if(e.message==='Phòng đã đóng'||e.message==='Bạn chưa tham gia')disconnect()
    warn(e.message)
   }
- }finally{polling=false}
-},950)
+ }finally{
+  polling=false
+  if(queued){queued=false;schedule()}
+ }
+}
+setInterval(()=>{
+ if(!room||polling||document.hidden)return
+ const interval=flight&&!flight.confirmed?500:wire?.live?3000:650
+ if(performance.now()-lastPoll>=interval)refresh()
+},150)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()})
+window.addEventListener('online',schedule)
 setInterval(()=>{if(account)identity().catch(e=>warn(e.message))},1800000)
 pick('8');start(true)
 identity().catch(e=>warn(e.message))
@@ -417,7 +499,19 @@ let prev=performance.now()
 function frame(now){
  const elapsed=Math.max(0,Math.min(.12,(now-prev)/1000));prev=now
  if(!panel.open||room){
-  clock+=elapsed
+  const before=clock
+  clock=flight?flightTime(clock,timeline.time(),flight.start):clock+elapsed
+  if(room)publishAim(now)
+  if(phase==='other'&&aimPreview&&room){
+   const d=aimPreview.angle-angle
+   angle+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,elapsed*23)
+   if(Math.abs(d)<.0001)angle=aimPreview.angle
+  }
+  if(flight&&!flight.confirmed&&now>flight.timeout){
+   finishFlight();schedule()
+  }else if(flight?.confirmed&&timeline.time()>=room.readyMs){
+   finishFlight()
+  }
   if(phase==='think'&&clock>1.12){
    const a=auto(g)
    a.angle+=(Math.random()-.5)*.025
@@ -427,13 +521,15 @@ function frame(now){
    phase='move';debt=0;sound('cue',5);shot=begin(g,action)
   }
   if(phase==='move'){
-   debt+=elapsed
+   debt+=Math.max(0,clock-Math.max(.26,before))
    while(debt>=DT){
     debt-=DT
-    const moving=step(g.balls,shot,sound)
+    const moving=step(g.balls,shot,debt>.1?undefined:sound)
     table.roll(g.balls,g.turn,DT)
     if(!moving){
-     g=remoteEnd||settle(g,shot);remoteEnd=null;prepare();break
+     if(flight){phase='confirm';hud('Đang chốt lượt…');schedule()}
+     else {g=settle(g,shot);prepare()}
+     break
     }
    }
   }
@@ -442,9 +538,10 @@ function frame(now){
  if(key!==lastDraw||['move','strike'].includes(phase)){
   lastDraw=key
   const pulling=phase==='strike'
-  const charge=(pulling?action.power:+$('power').value)/100
+  const shown=pulling?action:aimPreview
+  const charge=(shown?.power??+$('power').value)/100
   const reach=pulling ? .19+.52*charge+.12*Math.sin(Math.min(1,clock/.26)*Math.PI)-(.52*charge+.027)*(clock/.26)**3:.19+.52*charge
-  table.draw(g.balls,angle,['aim','strike','think'].includes(phase),reach,g.turn,pulling?action.side:side,pulling?action.follow:follow)
+  table.draw(g.balls,angle,['aim','strike','think'].includes(phase)||!!aimPreview,reach,g.turn,shown?.side??side,shown?.follow??follow)
  }
  requestAnimationFrame(frame)
 }

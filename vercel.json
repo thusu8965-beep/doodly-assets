@@ -1,5 +1,6 @@
 {
   "framework": null,
+  "regions": ["sin1"],
   "buildCommand": "node build-her-trees.mjs",
   "installCommand": null,
   "outputDirectory": "public",

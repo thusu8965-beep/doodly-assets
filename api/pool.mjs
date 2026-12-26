@@ -1,9 +1,10 @@
 import {create,simulate,seat} from '../public/bia/match.mjs'
-const url='https://rvwbzoskijbjzibrxucr.supabase.co/rest/v1/rpc/pool_club_v1'
+const url='https://rvwbzoskijbjzibrxucr.supabase.co/rest/v1/rpc/pool_club_v2'
 const apikey='sb_publishable_ESJMPRwgeslty0a_-GIA6w_QsxGhwey'
 export default async function pool(req,res){
  res.setHeader('Cache-Control','no-store')
  if(req.method!=='POST')return res.status(405).end()
+ const received=Date.now()
  const engine=process.env.DOODLY_POOL_ENGINE
  if(!engine)return res.status(503).json({error:'Máy chủ bi-a chưa sẵn sàng'})
  try{
@@ -32,7 +33,7 @@ export default async function pool(req,res){
     const {angle,power,side,follow,x,y,call}=action||{}
     const input={angle,power,side,follow,call,...(g.place?{x,y}:{})}
     const outcome=simulate(g,input)
-    result=await rpc({op,engine,code,rev,g:outcome.g,action:input,duration:260+Math.floor(outcome.ticks*1000/240)})
+    result=await rpc({op,engine,code,rev,started:received,g:outcome.g,action:input,duration:260+Math.floor(outcome.ticks*1000/240)})
    }
   }else throw Error('Thao tác không hợp lệ')
   return res.status(200).json(result)
