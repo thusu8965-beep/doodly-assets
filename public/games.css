@@ -173,3 +173,7 @@ body:has(#play:not([hidden]),#lobby:not([hidden])) #account {display:none}
 .trees .cover img{width:65%;filter:drop-shadow(0 2px 5px #000)}
 @media(min-width:900px){.collection .choices{grid-template-columns:repeat(3,minmax(0,1fr))}.collection .cover{aspect-ratio:1.55}}
 @media(min-width:601px) and (max-width:899px){.collection .trees{grid-column:1/-1}.collection .trees .cover{aspect-ratio:3}.trees .cover img{width:42%}}
+.pool{--accent:#73e3bd}
+.pool .cover img{width:100%;height:100%;object-fit:cover}
+@media(min-width:900px){.collection .choices{grid-template-columns:repeat(2,minmax(0,1fr))}.collection .cover{aspect-ratio:2.1}}
+@media(min-width:601px) and (max-width:899px){.collection .trees{grid-column:auto}.collection .trees .cover{aspect-ratio:1.55}.trees .cover img{width:65%}}
